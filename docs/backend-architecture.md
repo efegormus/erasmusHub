@@ -6,16 +6,15 @@ This branch is based on `feat/efe-firebase-setup`. Review it against that branch
 merge the setup first and retarget this PR to main afterwards. Shared feedback
 widgets are independent and can merge separately.
 
-**The real project configuration is still pending account/project access.**
-Complete `docs/firebase-setup.md` before merging this bootstrap into main. Until
-then the normal app entry point shows a recoverable startup error, rather than
-pretending Firebase is connected. Widget tests remain independent of SDK plugins.
+The real project is `erasmushub-group25-2026`. Client config, Email/Password Auth
+and the default Firestore database are provisioned in the setup branch.
+Widget tests remain independent of SDK plugins.
 
 ## Startup
 
 `main.dart` initializes Flutter bindings and runs `AppBootstrap`. Its initializer
-awaits `Firebase.initializeApp()` using native client configuration on the two
-supported targets (Android and iOS), then creates `FirebaseServices`.
+awaits `Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)`
+using generated client configuration on Android and iOS, then creates `FirebaseServices`.
 Android needs the Google services Gradle plugin/resources, and iOS needs the
 bundled GoogleService-Info.plist; the setup script configures both. No web/desktop
 Firebase target is claimed. Initialization failure shows a retry action without
@@ -57,8 +56,13 @@ input is trimmed; password bytes are preserved, including spaces.
 - `flutter test`: 134 passing, including startup gating/retry, provider injection,
   session/error/verification updates and subscription disposal, and auth adapter
   identity/credential behavior.
-- `flutter build apk --debug`: successful (compilation; no cloud config yet).
-- Firebase cloud login/database reads are **not verified** without project access.
+- `flutter build apk --debug`: successful.
+- Pixel 8 Android smoke check: initialized project `erasmushub-group25-2026`;
+  a nonexistent-user sign-in reached Auth and returned `invalid-credential`; a
+  server-only Firestore read returned `permission-denied` as required by the
+  closed bootstrap rules. No test users or documents were created. The normal
+  app APK was restored afterwards. Feature reads/writes remain denied until
+  the separate rules task.
 - iOS build is not verified on this machine.
 
 Tests inject the initializer and repositories; they do not need credentials or
