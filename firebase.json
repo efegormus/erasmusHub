@@ -1,0 +1,37 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "buildConfigurations": {
+          ".": {
+            "projectId": "erasmushub-group25-2026",
+            "appId": "1:936706923416:android:2b7c7cbc14c475a64429ed",
+            "fileOutput": "android/app/google-services.json"
+          }
+        }
+      },
+      "ios": {
+        "targets": {
+          "Runner": {
+            "projectId": "erasmushub-group25-2026",
+            "appId": "1:936706923416:ios:449aa3585f7a53164429ed",
+            "uploadDebugSymbols": false,
+            "fileOutput": "ios/Runner/GoogleService-Info.plist"
+          }
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "erasmushub-group25-2026",
+          "configurations": {
+            "android": "1:936706923416:android:2b7c7cbc14c475a64429ed",
+            "ios": "1:936706923416:ios:449aa3585f7a53164429ed"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}
