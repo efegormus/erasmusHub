@@ -120,3 +120,12 @@ app.*.symbols
 .idea/
 *.iml
 .DS_Store
+
+# Local Firebase state and private server credentials (client config is tracked)
+.firebase/
+*-debug.log*
+*service-account*.json
+*serviceAccount*.json
+
+# Kotlin compiler local cache
+android/.kotlin/
