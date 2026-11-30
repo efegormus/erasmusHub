@@ -53,3 +53,9 @@ remain the in-memory prototype until their repositories and auth flows are wired
 
 References: [FlutterFire setup](https://firebase.google.com/docs/flutter/setup),
 [Firebase CLI](https://firebase.google.com/docs/cli).
+
+Final local verification: `flutter analyze` clean, all 127 tests passed, and
+`flutter build apk --debug` succeeded with the generated Google services config.
+The dependent bootstrap branch also verified native Android initialization,
+Auth endpoint access and denial of an unauthenticated server Firestore read.
+iOS configuration is generated/bundled, but an iOS build was not run.
