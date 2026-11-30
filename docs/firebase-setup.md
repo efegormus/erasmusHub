@@ -1,26 +1,30 @@
 # Firebase project setup
 
-## Status
+## Status — 30 November 2026
 
-The Firebase Core, Authentication and Firestore packages are installed and
-locked. **Cloud setup is pending project access**: this checkout does not yet
-contain a generated `firebase_options.dart`, `google-services.json` or
-`GoogleService-Info.plist`. No cloud Auth/Firestore activation is claimed.
-Do not merge this setup as complete until the checklist below is satisfied.
+Configured project: `erasmushub-group25-2026` (ErasmusHub).
 
-## Complete configuration
+- Android app: `com.example.erasmus_hub`.
+- iOS app: `com.example.erasmusHub`.
+- Generated Dart options, Android JSON and iOS plist are committed.
+- Email/password Authentication is enabled (password required).
+- Default Cloud Firestore database: Standard / Native, `europe-west3`
+  (Frankfurt), free tier enabled. No billing account was linked.
+- `firestore.rules` is deployed and denies all client reads/writes until the
+  separate feature security-rules task is reviewed. No public test-mode access.
+- This setup branch adds configuration/dependencies; runtime initialization is
+  implemented in `feat/efe-bootstrap-providers`.
 
-1. Sign in with the project's Google account: `firebase login`.
-2. Select/create the team's Firebase project in the Firebase console. Use the
-   Spark plan unless the team explicitly approves billing. Enable Authentication
-   → Email/Password. Create the default Cloud Firestore database in production
-   mode; agree its permanent region with the team before creating it. Keep access
-   denied until the separate security-rules task is reviewed.
+## Reproduce client configuration
+
+1. Sign in with an account granted access to the project: `firebase login`.
+2. Use the existing project `erasmushub-group25-2026`; do not create a second
+   project or database. The configured database region is permanent.
 3. Install FlutterFire CLI: `dart pub global activate flutterfire_cli`.
 4. From the repo root run:
 
    ```sh
-   ./scripts/configure_firebase.sh <firebase-project-id>
+   ./scripts/configure_firebase.sh erasmushub-group25-2026
    ```
 
    This registers/configures Android (`com.example.erasmus_hub`) and iOS
@@ -31,8 +35,18 @@ Do not merge this setup as complete until the checklist below is satisfied.
    Gradle/Xcode integration updates. These are client identifiers, not Admin SDK
    credentials. Never commit service-account JSON, CLI tokens or account passwords.
 6. Run `flutter analyze`, `flutter test`, and `flutter build apk --debug`.
-   Verify Firebase initialization against this project before marking setup done.
+   The bootstrap/provider branch verifies runtime initialization against this project.
    iOS runtime validation requires full Xcode.
+
+To deploy the initial closed rules again:
+
+```sh
+firebase deploy --only firestore:rules --project erasmushub-group25-2026
+```
+
+Verification: generated Android/iOS/Dart configuration consistency passed;
+Auth configuration was read back with email/password enabled; the Firestore API
+reported Standard/Native, Frankfurt and `freeTier: true`; rule deployment passed.
 
 The bootstrap/provider branch depends on this package setup. Feature screens
 remain the in-memory prototype until their repositories and auth flows are wired.

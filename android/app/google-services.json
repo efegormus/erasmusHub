@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "936706923416",
+    "project_id": "erasmushub-group25-2026",
+    "storage_bucket": "erasmushub-group25-2026.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:936706923416:android:2b7c7cbc14c475a64429ed",
+        "android_client_info": {
+          "package_name": "com.example.erasmus_hub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDgAHdys7aA5cy6WnXPfNdmDivTLN8seLg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
