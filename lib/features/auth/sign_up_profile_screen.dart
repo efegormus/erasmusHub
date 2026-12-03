@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
+import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/validators.dart';
 import '../../models/user_profile.dart';
+import '../../services/repositories/auth_repository.dart';
+import '../../services/repositories/profile_repository.dart';
+import 'auth_error_messages.dart';
+import 'sign_up_credentials.dart';
 
 /// Temporary list until the shared university data is on `main`.
 const _universities = [
@@ -17,7 +23,8 @@ const _universities = [
   'Bilkent University',
 ];
 
-/// Sign up, step 2 of 2: profile. UI only.
+/// Sign up, step 2 of 2: profile. Creates the Firebase account and the
+/// users/{uid} profile document.
 class SignUpProfileScreen extends StatefulWidget {
   const SignUpProfileScreen({super.key});
 
@@ -31,6 +38,8 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
   final _major = TextEditingController();
   final _minor = TextEditingController();
   ExchangeStatus _status = ExchangeStatus.planning;
+  TextEditingController? _universityField;
+  bool _submitting = false;
 
   @override
   void dispose() {
@@ -48,9 +57,56 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
         : 'Pick a university from the list.';
   }
 
-  void _createAccount() {
-    if (_formKey.currentState!.validate()) {
-      context.go('/verify-email');
+  Future<void> _createAccount() async {
+    if (!_formKey.currentState!.validate()) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final credentials = GoRouterState.of(context).extra;
+    if (credentials is! SignUpCredentials) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Please start from step 1.')),
+      );
+      router.go(AppRoutes.signUpAccount);
+      return;
+    }
+    final auth = context.read<AuthRepository>();
+    final profiles = context.read<ProfileRepository>();
+    setState(() => _submitting = true);
+    try {
+      // After a failed profile save the account already exists; retry only the save.
+      if (auth.currentSession == null) {
+        await auth.signUp(
+          email: credentials.email,
+          password: credentials.password,
+        );
+      }
+      final uid = auth.currentSession?.uid;
+      if (uid == null) throw StateError('No session after sign up.');
+      await profiles.saveProfile(
+        UserProfile(
+          id: uid,
+          name: _name.text.trim(),
+          email: credentials.email,
+          homeUniversity: _universityField?.text.trim() ?? '',
+          major: _major.text.trim(),
+          minor: _minor.text.trim(),
+          status: _status,
+        ),
+      );
+      try {
+        await auth.sendEmailVerification();
+      } catch (_) {
+        // The Verify email screen offers Resend, so this is not fatal.
+      }
+      router.go(
+        '${AppRoutes.verifyEmail}?email=${Uri.encodeQueryComponent(credentials.email)}',
+      );
+    } catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(authErrorMessage(error))));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
   }
 
@@ -101,6 +157,7 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
                       },
                       fieldViewBuilder:
                           (context, controller, focusNode, onFieldSubmitted) {
+                            _universityField = controller;
                             return TextFormField(
                               controller: controller,
                               focusNode: focusNode,
@@ -193,8 +250,14 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     FilledButton(
-                      onPressed: _createAccount,
-                      child: const Text('Create account'),
+                      onPressed: _submitting ? null : _createAccount,
+                      child: _submitting
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Create account'),
                     ),
                   ],
                 ),
