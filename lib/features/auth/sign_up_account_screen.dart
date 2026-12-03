@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/validators.dart';
+import 'sign_up_credentials.dart';
 
-/// Sign up, step 1 of 2: account (email, password, confirmation). UI only.
+/// Sign up, step 1 of 2: account (email, password, confirmation).
+/// The account is created in step 2, so nothing is sent to Firebase here.
 class SignUpAccountScreen extends StatefulWidget {
   const SignUpAccountScreen({super.key});
 
@@ -38,7 +41,13 @@ class _SignUpAccountScreenState extends State<SignUpAccountScreen> {
 
   void _continue() {
     if (_formKey.currentState!.validate()) {
-      context.push('/sign-up/profile');
+      context.push(
+        AppRoutes.signUpProfile,
+        extra: SignUpCredentials(
+          email: _email.text.trim(),
+          password: _password.text,
+        ),
+      );
     }
   }
 
