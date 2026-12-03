@@ -1,0 +1,74 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../models/exchange_experience.dart';
+import '../models/user_profile.dart';
+import 'repositories/profile_repository.dart';
+
+/// Profile lives in users/{uid}; experiences in users/{uid}/experiences.
+class FirestoreProfileRepository implements ProfileRepository {
+  const FirestoreProfileRepository(this._db);
+  final FirebaseFirestore _db;
+
+  DocumentReference<Map<String, dynamic>> _user(String uid) =>
+      _db.collection('users').doc(uid);
+
+  @override
+  Stream<UserProfile?> watchProfile(String uid) {
+    late final StreamController<UserProfile?> controller;
+    StreamSubscription<dynamic>? profileSub;
+    StreamSubscription<dynamic>? experiencesSub;
+    Map<String, dynamic>? data;
+    var hasProfileEvent = false;
+    var experiences = <ExchangeExperience>[];
+
+    void emit() {
+      if (!hasProfileEvent) return;
+      controller.add(
+        data == null
+            ? null
+            : UserProfile.fromMap(data!, uid, experiences: experiences),
+      );
+    }
+
+    controller = StreamController<UserProfile?>(
+      onListen: () {
+        profileSub = _user(uid).snapshots().listen((snap) {
+          data = snap.data();
+          hasProfileEvent = true;
+          emit();
+        }, onError: controller.addError);
+        experiencesSub = _user(uid)
+            .collection('experiences')
+            .snapshots()
+            .listen((snap) {
+          experiences = snap.docs
+              .map((d) => ExchangeExperience.fromMap(d.data(), d.id))
+              .toList();
+          emit();
+        }, onError: controller.addError);
+      },
+      onCancel: () async {
+        await profileSub?.cancel();
+        await experiencesSub?.cancel();
+      },
+    );
+    return controller.stream;
+  }
+
+  @override
+  Future<void> saveProfile(UserProfile profile) =>
+      _user(profile.id).set(profile.toMap(), SetOptions(merge: true));
+
+  @override
+  Future<void> deleteProfile(String uid) async {
+    final experiences = await _user(uid).collection('experiences').get();
+    final batch = _db.batch();
+    for (final doc in experiences.docs) {
+      batch.delete(doc.reference);
+    }
+    batch.delete(_user(uid));
+    await batch.commit();
+  }
+}
