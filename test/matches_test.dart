@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'widget_test.dart' show openApp;
+import 'support/pump_app.dart';
 
 void main() {
   Future<void> pick(WidgetTester tester, int dropdown, String option) async {
@@ -17,7 +17,7 @@ void main() {
     tester.view.physicalSize = const Size(430, 932);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await openApp(tester, path: '/matches');
+    await pumpApp(tester, path: '/matches');
 
     expect(find.text('TU Delft'), findsOneWidget);
     expect(find.text('Computer Science'), findsOneWidget);

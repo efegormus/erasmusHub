@@ -1,7 +1,5 @@
-import 'package:erasmus_hub/app.dart';
 import 'package:erasmus_hub/core/data/posts_data.dart';
 import 'package:erasmus_hub/core/data/profile_data.dart';
-import 'package:erasmus_hub/core/router/app_router.dart';
 import 'package:erasmus_hub/features/posts/add_exchange_screen.dart';
 import 'package:erasmus_hub/features/posts/new_post_screen.dart';
 import 'package:erasmus_hub/features/posts/post_detail_screen.dart';
@@ -10,15 +8,13 @@ import 'package:erasmus_hub/models/exchange_experience.dart';
 import 'package:erasmus_hub/models/post.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/pump_app.dart';
+
 import 'package:go_router/go_router.dart';
 
-Future<GoRouter> open(WidgetTester tester, String path) async {
-  final router = createAppRouter(initialLocation: path);
-  addTearDown(router.dispose);
-  await tester.pumpWidget(ErasmusHubApp(router: router));
-  await tester.pumpAndSettle();
-  return router;
-}
+Future<GoRouter> open(WidgetTester tester, String path) =>
+    pumpApp(tester, path: path);
 
 Future<void> tapText(WidgetTester tester, String label) async {
   await tester.ensureVisible(find.text(label).last);

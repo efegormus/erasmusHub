@@ -2,7 +2,7 @@ import 'package:erasmus_hub/features/places/places_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'widget_test.dart' show openApp;
+import 'support/pump_app.dart';
 
 /// Small (360×640, also 320×568 with large text) and large (430×932) portrait
 /// phones must render these screens without overflow errors.
@@ -30,7 +30,7 @@ void main() {
         tester.platformDispatcher.textScaleFactorTestValue = size.value.$2;
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        await openApp(tester, path: screen);
+        await pumpApp(tester, path: screen);
         // Scroll through the whole screen so every card is laid out.
         final scrollable = find.byType(Scrollable).first;
         for (var i = 0; i < 10; i++) {
@@ -46,7 +46,7 @@ void main() {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await openApp(tester, path: '/places/new');
+    await pumpApp(tester, path: '/places/new');
     final save = find.widgetWithText(FilledButton, 'Save place');
     await tester.ensureVisible(save);
     await tester.tap(save);
@@ -62,7 +62,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await openApp(tester, path: '/forgot-password');
+    await pumpApp(tester, path: '/forgot-password');
     await tester.enterText(
       find.byType(TextFormField),
       'name.surname@sabanciuniv.edu',
@@ -72,7 +72,7 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
 
-    await openApp(tester, path: '/verify-email?email=a%40sabanciuniv.edu');
+    await pumpApp(tester, path: '/verify-email?email=a%40sabanciuniv.edu');
     await tester.ensureVisible(find.text('I verified my email'));
     await tester.tap(find.text('I verified my email'));
     await tester.pump();

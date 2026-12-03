@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'widget_test.dart' show openApp;
+import 'support/pump_app.dart';
 
 void main() {
   testWidgets('Forgot password goes through its three states', (tester) async {
-    await openApp(tester, path: '/forgot-password');
+    await pumpApp(tester, path: '/forgot-password');
     await tester.tap(find.text('Send reset link'));
     await tester.pump();
     expect(find.text('This field is required.'), findsOneWidget);
@@ -50,7 +50,7 @@ void main() {
   testWidgets('Verify email: waiting, not verified, resend and Home', (
     tester,
   ) async {
-    final router = await openApp(
+    final router = await pumpApp(
       tester,
       path: '/verify-email?email=utku.batmaz%40sabanciuniv.edu',
     );
@@ -82,7 +82,7 @@ void main() {
   testWidgets('Verify email: Change email goes back to sign up', (
     tester,
   ) async {
-    final router = await openApp(tester, path: '/verify-email');
+    final router = await pumpApp(tester, path: '/verify-email');
     expect(find.text('your university email'), findsOneWidget);
     await tester.tap(find.text('Change email'));
     await tester.pumpAndSettle();
