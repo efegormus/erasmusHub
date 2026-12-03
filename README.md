@@ -77,8 +77,12 @@ flutter test
 flutter build apk --debug  # requires the Android toolchain
 ```
 
-This is an **in-memory UI prototype**. Login validates the form and opens Home;
-Firebase authentication, email delivery and Firestore persistence are not wired.
+Firebase initializes at startup using the committed Android/iOS client config.
+The existing feature screens remain an **in-memory UI prototype**: Login still
+validates the form and opens Home; real sign-in, email delivery and Firestore
+persistence are not yet wired into those screens. See
+[Firebase setup](docs/firebase-setup.md) and
+[provider/repository integration](docs/backend-architecture.md).
 Sample data and edits reset on restart. All 16 feature routes are connected,
 including Home, university forms, Places, Matches and auth recovery. See
 [the route contract](docs/navigation.md) for screen behavior and integration checks.
@@ -130,7 +134,7 @@ The project aims to follow applicable data protection requirements, including KV
 
 **Current Phase: Step 2.2 – Flutter UI Implementation**
 
-All approved screens are implemented in Flutter with working navigation, placeholder data, a shared theme and reusable widgets, and a bundled Poppins font. Login and sign-up are UI-only in this step, and Firebase is not connected yet. See [development setup](docs/README.md) for run commands and project structure.
+All approved screens are implemented in Flutter with working navigation, placeholder data, a shared theme and reusable widgets, and a bundled Poppins font. Login and sign-up are still UI-only; Firebase startup and provider/repository infrastructure are now configured for the next integration step. See [development setup](docs/README.md) for run commands and project structure.
 
 **Implemented screens:** Login, Forgot password, Sign up (two steps), Verify email, Home, University detail, Post detail, New post, Places, Add place, Matches, Profile, Edit profile, Add exchange, Add university and My posts.
 
