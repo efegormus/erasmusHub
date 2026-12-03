@@ -35,19 +35,25 @@ class ProfileProvider extends ChangeNotifier {
     _error = null;
     _isLoading = uid != null;
     if (uid != null) {
-      _subscription = _repository.watchProfile(uid).listen(
-        (profile) {
-          _profile = profile;
-          _error = null;
-          _isLoading = false;
-          _notify();
-        },
-        onError: (Object error, StackTrace stack) {
-          _error = error;
-          _isLoading = false;
-          _notify();
-        },
-      );
+      try {
+        _subscription = _repository.watchProfile(uid).listen(
+          (profile) {
+            _profile = profile;
+            _error = null;
+            _isLoading = false;
+            _notify();
+          },
+          onError: (Object error, StackTrace stack) {
+            _error = error;
+            _isLoading = false;
+            _notify();
+          },
+        );
+      } catch (error) {
+        // A repository that fails to start must show an error, not crash.
+        _error = error;
+        _isLoading = false;
+      }
     }
     // bind runs while the provider tree builds, so notify after the frame work.
     scheduleMicrotask(_notify);
