@@ -4,7 +4,7 @@ import 'package:erasmus_hub/models/place.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'widget_test.dart' show openApp;
+import 'support/pump_app.dart';
 
 void main() {
   setUp(placesStore.reset);
@@ -31,7 +31,7 @@ void main() {
     tester,
   ) async {
     largePhone(tester);
-    await openApp(tester, path: '/places');
+    await pumpApp(tester, path: '/places');
     expect(find.text('Dok Coffee'), findsOneWidget);
     expect(find.text('Café · Delft'), findsWidgets);
     expect(find.text('4.5'), findsOneWidget);
@@ -86,7 +86,7 @@ void main() {
     tester,
   ) async {
     largePhone(tester);
-    final router = await openApp(tester, path: '/places');
+    final router = await pumpApp(tester, path: '/places');
     await tester.tap(find.text('Add place'));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, '/places/new');

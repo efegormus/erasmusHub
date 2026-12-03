@@ -1,0 +1,41 @@
+import 'package:erasmus_hub/app.dart';
+import 'package:erasmus_hub/core/router/app_router.dart';
+import 'package:erasmus_hub/providers/app_providers.dart';
+import 'package:erasmus_hub/services/firebase_services.dart';
+import 'package:erasmus_hub/services/repositories/auth_repository.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+
+import 'fake_backend.dart';
+
+/// Mounts the real provider/router tree without Firebase initialization or I/O.
+/// Owns the router (including a supplied one) and the default fake repository.
+/// Callers own/dispose any custom repository they supply.
+Future<GoRouter> pumpApp(
+  WidgetTester tester, {
+  String path = '/login',
+  GoRouter? router,
+  AuthRepository? authRepository,
+  FirebaseServices? services,
+  bool settle = true,
+}) async {
+  final appRouter = router ?? createAppRouter(initialLocation: path);
+  final ownedRepository = authRepository == null ? FakeAuthRepository() : null;
+  addTearDown(() async {
+    // Dispose SessionProvider's subscription before closing its event stream.
+    await tester.pumpWidget(const SizedBox.shrink());
+    appRouter.dispose();
+    await ownedRepository?.dispose();
+  });
+  await tester.pumpWidget(
+    AppProviders(
+      key: UniqueKey(),
+      services: services ?? fakeServices(),
+      authRepository: authRepository ?? ownedRepository!,
+      child: ErasmusHubApp(router: appRouter),
+    ),
+  );
+  if (settle) await tester.pumpAndSettle();
+  return appRouter;
+}

@@ -1,10 +1,11 @@
-import 'package:erasmus_hub/app.dart';
 import 'package:erasmus_hub/core/data/profile_data.dart';
-import 'package:erasmus_hub/core/router/app_router.dart';
 import 'package:erasmus_hub/core/router/app_routes.dart';
 import 'package:erasmus_hub/features/profile/profile_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/pump_app.dart';
+
 import 'package:go_router/go_router.dart';
 
 Future<GoRouter> openProfile(
@@ -18,11 +19,7 @@ Future<GoRouter> openProfile(
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  final router = createAppRouter(initialLocation: AppRoutes.profile);
-  addTearDown(router.dispose);
-  await tester.pumpWidget(ErasmusHubApp(router: router));
-  await tester.pumpAndSettle();
-  return router;
+  return pumpApp(tester, path: AppRoutes.profile);
 }
 
 Future<void> openEdit(WidgetTester tester) async {

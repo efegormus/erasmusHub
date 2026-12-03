@@ -1,23 +1,14 @@
-import 'package:erasmus_hub/app.dart';
-import 'package:erasmus_hub/core/router/app_router.dart';
 import 'package:erasmus_hub/core/router/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 
-Future<GoRouter> openApp(WidgetTester tester, {String path = '/login'}) async {
-  final router = createAppRouter(initialLocation: path);
-  addTearDown(router.dispose);
-  await tester.pumpWidget(ErasmusHubApp(router: router));
-  await tester.pumpAndSettle();
-  return router;
-}
+import 'support/pump_app.dart';
 
 void main() {
   testWidgets('Login validates inline, toggles visibility and opens Home', (
     tester,
   ) async {
-    final router = await openApp(tester);
+    final router = await pumpApp(tester);
     expect(find.text('Exchange stories from students'), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
     await tester.tap(find.text('Log in'));
@@ -60,7 +51,7 @@ void main() {
   testWidgets('Forgot password and both existing signup steps are connected', (
     tester,
   ) async {
-    final router = await openApp(tester);
+    final router = await pumpApp(tester);
     await tester.tap(find.text('Forgot password?'));
     await tester.pumpAndSettle();
     expect(find.text('Forgot password'), findsOneWidget);
@@ -86,7 +77,7 @@ void main() {
   testWidgets(
     'Shell preserves tab stacks; form overlays hide it; logout returns to login',
     (tester) async {
-      final router = await openApp(tester, path: '/');
+      final router = await pumpApp(tester, path: '/');
       await tester.tap(find.text('TU Delft').first);
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/universities/tu-delft');
@@ -144,7 +135,7 @@ void main() {
   };
   for (final entry in routes.entries) {
     testWidgets('Direct link ${entry.key} resolves', (tester) async {
-      await openApp(tester, path: entry.key);
+      await pumpApp(tester, path: entry.key);
       expect(find.text(entry.value), findsWidgets);
       expect(tester.takeException(), isNull);
     });
@@ -159,7 +150,7 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 1.6;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await openApp(tester);
+      await pumpApp(tester);
       await tester.ensureVisible(find.text('Log in'));
       await tester.tap(find.text('Log in'));
       await tester.pumpAndSettle();

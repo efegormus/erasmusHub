@@ -1,5 +1,4 @@
 import 'package:erasmus_hub/core/data/university_data.dart';
-import 'package:erasmus_hub/core/theme/app_theme.dart';
 import 'package:erasmus_hub/features/home/add_university_screen.dart';
 import 'package:erasmus_hub/features/home/home_screen.dart';
 import 'package:erasmus_hub/features/home/university_detail_screen.dart';
@@ -8,6 +7,8 @@ import 'package:erasmus_hub/models/university.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+
+import 'support/pump_app.dart';
 
 /// Mehmet's screens with a small local router, so the tests do not depend
 /// on how the shared app router is wired.
@@ -45,12 +46,7 @@ Future<GoRouter> openScreens(WidgetTester tester, String path) async {
       ),
     ],
   );
-  addTearDown(router.dispose);
-  await tester.pumpWidget(
-    MaterialApp.router(theme: AppTheme.light, routerConfig: router),
-  );
-  await tester.pumpAndSettle();
-  return router;
+  return pumpApp(tester, router: router);
 }
 
 void main() {
@@ -157,7 +153,10 @@ void main() {
     await tester.enterText(find.byType(TextFormField).first, 'tu delft');
     await tester.tap(submit);
     await tester.pumpAndSettle();
-    expect(find.text('This university is already in the list.'), findsOneWidget);
+    expect(
+      find.text('This university is already in the list.'),
+      findsOneWidget,
+    );
 
     await tester.enterText(
       find.byType(TextFormField).first,

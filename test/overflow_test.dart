@@ -1,7 +1,7 @@
-import 'package:erasmus_hub/app.dart';
-import 'package:erasmus_hub/core/router/app_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/pump_app.dart';
 
 void main() {
   const paths = [
@@ -34,10 +34,7 @@ void main() {
         tester.platformDispatcher.textScaleFactorTestValue = 1.3;
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        final router = createAppRouter(initialLocation: path);
-        addTearDown(router.dispose);
-        await tester.pumpWidget(ErasmusHubApp(router: router));
-        await tester.pumpAndSettle();
+        await pumpApp(tester, path: path);
         expect(tester.takeException(), isNull);
       });
     }
@@ -50,10 +47,7 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 1.3;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final router = createAppRouter(initialLocation: path);
-      addTearDown(router.dispose);
-      await tester.pumpWidget(ErasmusHubApp(router: router));
-      await tester.pumpAndSettle();
+      await pumpApp(tester, path: path);
       expect(tester.takeException(), isNull);
     });
   }
