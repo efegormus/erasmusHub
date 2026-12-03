@@ -6,7 +6,10 @@ import 'package:provider/provider.dart';
 
 import '../services/firebase_auth_repository.dart';
 import '../services/firebase_services.dart';
+import '../services/firestore_profile_repository.dart';
 import '../services/repositories/auth_repository.dart';
+import '../services/repositories/profile_repository.dart';
+import 'profile_provider.dart';
 import 'session_provider.dart';
 
 class AppProviders extends StatelessWidget {
@@ -15,11 +18,13 @@ class AppProviders extends StatelessWidget {
     required this.services,
     required this.child,
     this.authRepository,
+    this.profileRepository,
   });
 
   final FirebaseServices services;
   final Widget child;
   final AuthRepository? authRepository;
+  final ProfileRepository? profileRepository;
 
   @override
   Widget build(BuildContext context) => MultiProvider(
@@ -33,6 +38,18 @@ class AppProviders extends StatelessWidget {
       ),
       ChangeNotifierProvider<SessionProvider>(
         create: (context) => SessionProvider(context.read<AuthRepository>()),
+        lazy: false,
+      ),
+      Provider<ProfileRepository>(
+        create: (context) =>
+            profileRepository ??
+            FirestoreProfileRepository(context.read<FirebaseFirestore>()),
+      ),
+      ChangeNotifierProxyProvider<SessionProvider, ProfileProvider>(
+        create: (context) => ProfileProvider(context.read<ProfileRepository>()),
+        update: (context, session, profile) =>
+            (profile ?? ProfileProvider(context.read<ProfileRepository>()))
+              ..bind(session.session?.uid),
         lazy: false,
       ),
     ],

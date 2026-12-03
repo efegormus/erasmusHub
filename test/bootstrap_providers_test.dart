@@ -70,6 +70,7 @@ void main() {
         AppProviders(
           services: services,
           authRepository: repository,
+          profileRepository: FakeProfileRepository(),
           child: MaterialApp(
             home: Builder(
               builder: (context) {
