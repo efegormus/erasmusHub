@@ -1,0 +1,34 @@
+# Profile and experience access
+
+Authenticated users can create, read, update and delete `users/{their UID}` and
+`users/{their UID}/experiences/{experience ID}`. Listing their own experiences is
+allowed. Sign-up does not need to wait for email verification to create a profile.
+
+Anonymous access, another user's data, listing all users, other subcollections,
+and all posts/places/universities access are denied. The catch-all false rule does
+not override the explicit owner allow: matching Firestore allow rules are ORed.
+
+This is the requested minimal unblock for sign-up. It intentionally does not add
+field validation, cross-user matching queries, cascading deletion, or rules for
+other feature collections. Deleting a parent document does not delete its children.
+
+## Regression checks
+
+Requires Firebase CLI, Python 3 and Java 21+ (Android Studio's bundled JBR works).
+The test uses isolated Auth/Firestore emulators and a demo project; no real accounts
+or production documents are created. It refuses non-local hosts or a non-demo ID.
+
+```sh
+firebase emulators:exec --only auth,firestore --project demo-erasmushub-rules \
+  'python3 scripts/test_firestore_rules.py'
+```
+
+The checks exercise owner create/read/update/delete, experience listing, unverified
+sign-up users, cross-account and anonymous denials, global users listing, and the
+closed collections/deeper paths. No npm packages are required.
+
+Deploy only these rules to the configured project:
+
+```sh
+firebase deploy --only firestore:rules --project erasmushub-group25-2026
+```
