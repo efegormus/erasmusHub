@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/router/app_routes.dart';
 import '../../core/utils/validators.dart';
+import '../../services/repositories/auth_repository.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_text_field.dart';
+import 'auth_error_messages.dart';
 
-/// Step 2.1 UI prototype: validation and navigation, not backend authentication.
+/// Login: validates the form, then signs in with Firebase Authentication.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
   @override
@@ -19,6 +22,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
   bool _obscure = true;
   bool _submitted = false;
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -27,13 +31,25 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _login() {
+  Future<void> _login() async {
+    if (_loading) return;
     setState(() => _submitted = true);
     if (!_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    // The PDF explicitly sends valid prototype submissions to Home.
-    // Do not persist credentials or imply that Firebase has authenticated them.
-    context.go(AppRoutes.home);
+    final auth = context.read<AuthRepository>();
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    setState(() => _loading = true);
+    try {
+      await auth.signIn(email: _email.text.trim(), password: _password.text);
+      router.go(AppRoutes.home);
+    } catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(authErrorMessage(error))));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -122,7 +138,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    AppButton(label: 'Log in', onPressed: _login),
+                    AppButton(
+                      label: 'Log in',
+                      isLoading: _loading,
+                      onPressed: _login,
+                    ),
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 12),
                       child: Text('or', textAlign: TextAlign.center),

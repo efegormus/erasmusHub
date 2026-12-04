@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/user_profile.dart';
+import '../../services/repositories/auth_repository.dart';
 import '../../shared/widgets/user_avatar.dart';
+import '../auth/auth_error_messages.dart';
 import 'profile_store.dart';
 import 'widgets/experience_card.dart';
 
@@ -109,7 +112,7 @@ class ProfileScreen extends StatelessWidget {
                         child: const Text('My posts'),
                       ),
                       TextButton(
-                        onPressed: () => context.go(AppRoutes.login),
+                        onPressed: () => _logOut(context),
                         child: const Text('Log out'),
                       ),
                     ],
@@ -122,6 +125,21 @@ class ProfileScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> _logOut(BuildContext context) async {
+  final auth = context.read<AuthRepository>();
+  final messenger = ScaffoldMessenger.of(context);
+  final router = GoRouter.of(context);
+  try {
+    await auth.signOut();
+  } catch (error) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(authErrorMessage(error))));
+    return;
+  }
+  router.go(AppRoutes.login);
 }
 
 class _InfoRow extends StatelessWidget {
