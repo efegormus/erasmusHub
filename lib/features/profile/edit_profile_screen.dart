@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
@@ -8,6 +9,8 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/validators.dart';
 import '../../models/exchange_experience.dart';
 import '../../models/user_profile.dart';
+import '../../providers/profile_provider.dart';
+import '../auth/auth_error_messages.dart';
 import 'profile_store.dart';
 import '../posts/add_exchange_screen.dart';
 import 'widgets/experience_card.dart';
@@ -29,18 +32,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _linkedin;
   late final TextEditingController _phone;
   late ExchangeStatus _status;
+  bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    final p = profileStore.value;
-    _name = TextEditingController(text: p.name);
-    _major = TextEditingController(text: p.major);
-    _minor = TextEditingController(text: p.minor);
-    _instagram = TextEditingController(text: p.instagram);
-    _linkedin = TextEditingController(text: p.linkedin);
-    _phone = TextEditingController(text: p.phone);
-    _status = p.status;
+    // The form starts from the profile loaded by ProfileProvider.
+    final p = context.read<ProfileProvider>().profile;
+    _name = TextEditingController(text: p?.name ?? '');
+    _major = TextEditingController(text: p?.major ?? '');
+    _minor = TextEditingController(text: p?.minor ?? '');
+    _instagram = TextEditingController(text: p?.instagram ?? '');
+    _linkedin = TextEditingController(text: p?.linkedin ?? '');
+    _phone = TextEditingController(text: p?.phone ?? '');
+    _status = p?.status ?? ExchangeStatus.planning;
   }
 
   @override
@@ -102,18 +107,43 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     if (!_formKey.currentState!.validate()) return;
-    profileStore.update(
-      profileStore.value.copyWith(
-        name: _name.text.trim(),
-        major: _major.text.trim(),
-        minor: _minor.text.trim(),
-        status: _status,
-        instagram: _instagram.text.trim(),
-        linkedin: _linkedin.text.trim(),
-        phone: _phone.text.trim(),
-      ),
-    );
+    final provider = context.read<ProfileProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final current = provider.profile;
+    if (current == null) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Your profile is not loaded yet. Please try again.'),
+          ),
+        );
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await provider.save(
+        current.copyWith(
+          name: _name.text.trim(),
+          major: _major.text.trim(),
+          minor: _minor.text.trim(),
+          status: _status,
+          instagram: _instagram.text.trim(),
+          linkedin: _linkedin.text.trim(),
+          phone: _phone.text.trim(),
+        ),
+      );
+    } catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(authErrorMessage(error))));
+      if (mounted) setState(() => _saving = false);
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _saving = false);
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
@@ -290,8 +320,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     FilledButton(
-                      onPressed: _save,
-                      child: const Text('Save changes'),
+                      onPressed: _saving ? null : _save,
+                      child: _saving
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Save changes'),
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     TextButton(

@@ -6,9 +6,11 @@ import 'package:erasmus_hub/features/posts/post_detail_screen.dart';
 import 'package:erasmus_hub/features/profile/profile_store.dart';
 import 'package:erasmus_hub/models/exchange_experience.dart';
 import 'package:erasmus_hub/models/post.dart';
+import 'package:erasmus_hub/services/repositories/auth_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fake_backend.dart';
 import 'support/pump_app.dart';
 
 import 'package:go_router/go_router.dart';
@@ -128,7 +130,23 @@ void main() {
     tester,
   ) async {
     final count = profileStore.value.experiences.length;
-    final router = await open(tester, '/profile/exchanges/new');
+    // Saving the profile needs a signed-in user with a loaded profile.
+    final auth = FakeAuthRepository(
+      initialSession: const AuthSession(
+        uid: 'u1',
+        email: 'utku.batmaz@sabanciuniv.edu',
+        emailVerified: true,
+      ),
+    );
+    final profiles = FakeProfileRepository();
+    addTearDown(auth.dispose);
+    addTearDown(profiles.dispose);
+    final router = await pumpApp(
+      tester,
+      path: '/profile/exchanges/new',
+      authRepository: auth,
+      profileRepository: profiles,
+    );
     await choose(tester, 0, 'TU Delft');
     await choose(tester, 1, 'Fall 2026');
     await tapText(tester, 'Going');
