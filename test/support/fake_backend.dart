@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:erasmus_hub/core/data/profile_data.dart';
 import 'package:erasmus_hub/services/firebase_services.dart';
 import 'package:erasmus_hub/models/user_profile.dart';
 import 'package:erasmus_hub/services/repositories/auth_repository.dart';
@@ -110,12 +111,57 @@ class FakeAuthRepository implements AuthRepository {
   Future<void> dispose() => events.close();
 }
 
-/// Never touches Firestore; the profile stays in its loading state.
+/// In-memory profile backend: no Firestore, network or real accounts.
+/// Emits [profile] (the placeholder user by default) and re-emits after a save.
+/// Set [saveError] to exercise a failed save.
 class FakeProfileRepository implements ProfileRepository {
+  /// [hasProfile] false means the user document does not exist (empty state).
+  /// [watchError] makes the profile stream fail (error state).
+  FakeProfileRepository({
+    UserProfile? profile,
+    bool hasProfile = true,
+    this.saveError,
+    this.watchError,
+  }) : _profile = hasProfile ? (profile ?? kCurrentUser) : null;
+
+  final _updates = StreamController<UserProfile?>.broadcast();
+  UserProfile? _profile;
+  Object? saveError;
+  Object? watchError;
+  final List<UserProfile> saved = [];
+
   @override
-  Stream<UserProfile?> watchProfile(String uid) => const Stream.empty();
+  Stream<UserProfile?> watchProfile(String uid) => Stream.multi((listener) {
+    final error = watchError;
+    if (error != null) {
+      listener.addError(error);
+      return;
+    }
+    final subscription = _updates.stream.listen(
+      listener.add,
+      onError: listener.addError,
+    );
+    listener.onCancel = subscription.cancel;
+    listener.add(_profile);
+  });
+
   @override
-  Future<void> saveProfile(UserProfile profile) async {}
+  Future<void> saveProfile(UserProfile profile) async {
+    final error = saveError;
+    if (error != null) throw error;
+    saved.add(profile);
+    _profile = profile;
+    _updates.add(profile);
+  }
+
   @override
-  Future<void> deleteProfile(String uid) async {}
+  Future<void> deleteProfile(String uid) async {
+    _profile = null;
+    _updates.add(null);
+  }
+
+  /// Pushes a stream error to every listener (a failed Firestore snapshot).
+  void emitError(Object error) => _updates.addError(error);
+
+  Future<void> dispose() => _updates.close();
 }

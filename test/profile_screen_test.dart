@@ -1,17 +1,27 @@
 import 'package:erasmus_hub/core/data/profile_data.dart';
 import 'package:erasmus_hub/core/router/app_routes.dart';
 import 'package:erasmus_hub/features/profile/profile_store.dart';
+import 'package:erasmus_hub/services/repositories/auth_repository.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fake_backend.dart';
 import 'support/pump_app.dart';
 
 import 'package:go_router/go_router.dart';
+
+const _session = AuthSession(
+  uid: 'u1',
+  email: 'utku.batmaz@sabanciuniv.edu',
+  emailVerified: true,
+);
 
 Future<GoRouter> openProfile(
   WidgetTester tester, {
   Size size = const Size(360, 640),
   double textScale = 1,
+  FakeProfileRepository? repository,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -19,7 +29,16 @@ Future<GoRouter> openProfile(
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  return pumpApp(tester, path: AppRoutes.profile);
+  final auth = FakeAuthRepository(initialSession: _session);
+  addTearDown(auth.dispose);
+  final profiles = repository ?? FakeProfileRepository();
+  addTearDown(profiles.dispose);
+  return pumpApp(
+    tester,
+    path: AppRoutes.profile,
+    authRepository: auth,
+    profileRepository: profiles,
+  );
 }
 
 Future<void> openEdit(WidgetTester tester) async {
@@ -91,5 +110,72 @@ void main() {
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, AppRoutes.login);
+  });
+
+  testWidgets('Profile shows the details loaded from the provider', (
+    tester,
+  ) async {
+    await openProfile(tester);
+    expect(find.text('Onur Utku Batmaz'), findsOneWidget);
+    expect(find.text('Sabancı University'), findsOneWidget);
+    expect(find.text('Computer Science · Economics'), findsOneWidget);
+  });
+
+  testWidgets('Saving writes the edited profile through the repository', (
+    tester,
+  ) async {
+    final repository = FakeProfileRepository();
+    await openProfile(tester, repository: repository);
+    await openEdit(tester);
+    await tester.enterText(find.byType(TextFormField).first, 'Ada Lovelace');
+    await tester.ensureVisible(find.text('Save changes'));
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    expect(repository.saved, hasLength(1));
+    expect(repository.saved.single.name, 'Ada Lovelace');
+    expect(repository.saved.single.homeUniversity, 'Sabancı University');
+  });
+
+  testWidgets('A failed save shows a message and stays on Edit profile', (
+    tester,
+  ) async {
+    final repository = FakeProfileRepository(
+      saveError: FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'permission-denied',
+      ),
+    );
+    final router = await openProfile(tester, repository: repository);
+    await openEdit(tester);
+    await tester.ensureVisible(find.text('Save changes'));
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Profile updated'), findsNothing);
+    expect(router.state.uri.path, AppRoutes.editProfile);
+    expect(find.byType(SnackBar), findsOneWidget);
+  });
+
+  testWidgets('A missing profile shows the empty state and keeps Log out', (
+    tester,
+  ) async {
+    await openProfile(
+      tester,
+      repository: FakeProfileRepository(hasProfile: false),
+    );
+    expect(find.text('Profile not found'), findsOneWidget);
+    expect(find.text('Log out'), findsOneWidget);
+    expect(find.text('Edit profile'), findsNothing);
+  });
+
+  testWidgets('A profile load error shows a retry and keeps Log out', (
+    tester,
+  ) async {
+    await openProfile(
+      tester,
+      repository: FakeProfileRepository(watchError: StateError('boom')),
+    );
+    expect(find.text('Could not load your profile'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('Log out'), findsOneWidget);
   });
 }
