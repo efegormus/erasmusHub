@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/router/app_routes.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../shared/widgets/app_button.dart';
@@ -66,7 +65,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
     final email = widget.email?.trim();
     final hasEmail = email != null && email.isNotEmpty;
     final secondary = AppTextStyles.body.copyWith(
-      color: AppColors.textSecondary,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
     return Scaffold(
       body: SafeArea(
@@ -82,10 +81,10 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SizedBox(height: AppSpacing.xl),
-                    const Icon(
+                    Icon(
                       Icons.mark_email_unread_outlined,
                       size: 64,
-                      color: AppColors.primary,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Text(
@@ -146,7 +145,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                       Text(
                         'You can request a new link in ${_countdown.label}',
                         style: AppTextStyles.label.copyWith(
-                          color: AppColors.textSecondary,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                         textAlign: TextAlign.center,
                       ),

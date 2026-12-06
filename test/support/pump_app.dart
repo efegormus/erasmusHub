@@ -9,6 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'fake_backend.dart';
+import 'fake_preferences.dart';
+
+import 'package:erasmus_hub/services/preferences_service.dart';
 
 /// Mounts the real provider/router tree without Firebase initialization or I/O.
 /// Owns the router (including a supplied one) and the default fake repository.
@@ -21,6 +24,7 @@ Future<GoRouter> pumpApp(
   ProfileRepository? profileRepository,
   FirebaseServices? services,
   bool settle = true,
+  PreferencesService? preferencesService,
 }) async {
   final appRouter = router ?? createAppRouter(initialLocation: path);
   final ownedRepository = authRepository == null ? FakeAuthRepository() : null;
@@ -33,6 +37,7 @@ Future<GoRouter> pumpApp(
   await tester.pumpWidget(
     AppProviders(
       key: UniqueKey(),
+      preferencesService: preferencesService ?? FakePreferencesService(),
       services: services ?? fakeServices(),
       authRepository: authRepository ?? ownedRepository!,
       // Never let a signed-in test session reach the fake Firestore client.

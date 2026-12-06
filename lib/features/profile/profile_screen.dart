@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/router/app_routes.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/user_profile.dart';
@@ -15,6 +14,7 @@ import '../../shared/widgets/loading_view.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../auth/auth_error_messages.dart';
 import 'widgets/experience_card.dart';
+import 'widgets/theme_switch.dart';
 
 /// Profile (view mode): details, experiences and contact links.
 /// Reads the signed-in user's profile from [ProfileProvider].
@@ -67,6 +67,7 @@ class _StateWithLogOut extends StatelessWidget {
     return Column(
       children: [
         Expanded(child: child),
+        const ThemeSwitch(),
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.md),
           child: TextButton(
@@ -133,7 +134,7 @@ class _ProfileContent extends StatelessWidget {
                 Text(
                   'No experiences yet.',
                   style: AppTextStyles.body.copyWith(
-                    color: AppColors.textSecondary,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 )
               else
@@ -160,6 +161,7 @@ class _ProfileContent extends StatelessWidget {
                 onPressed: () => context.push(AppRoutes.myPosts),
                 child: const Text('My posts'),
               ),
+              const ThemeSwitch(),
               TextButton(
                 onPressed: () => _logOut(context),
                 child: const Text('Log out'),
@@ -200,7 +202,9 @@ class _InfoRow extends StatelessWidget {
       children: [
         Text(
           label,
-          style: AppTextStyles.label.copyWith(color: AppColors.textSecondary),
+          style: AppTextStyles.label.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(value, style: AppTextStyles.body),

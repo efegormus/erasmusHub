@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../../core/data/posts_data.dart';
 import '../../core/data/profile_data.dart';
 import '../../core/router/app_routes.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/comment.dart';
@@ -137,7 +136,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                     decoration: InputDecoration(
                       hintText: 'Write a comment…',
                       filled: true,
-                      fillColor: AppColors.surface,
+                      fillColor: Theme.of(context).colorScheme.surface,
                       suffixIcon: IconButton(
                         tooltip: 'Send comment',
                         icon: const Icon(Icons.send),
@@ -169,7 +168,9 @@ class _PostCard extends StatelessWidget {
         const SizedBox(height: AppSpacing.xs),
         Text(
           '${post.author} · ${post.term} · ${post.major}',
-          style: AppTextStyles.label.copyWith(color: AppColors.textSecondary),
+          style: AppTextStyles.label.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         for (final category in RatingCategory.values)
@@ -178,13 +179,17 @@ class _PostCard extends StatelessWidget {
         if (post.courses.isNotEmpty)
           Text(
             'Courses: ${post.courses.join(', ')}',
-            style: AppTextStyles.label.copyWith(color: AppColors.textSecondary),
+            style: AppTextStyles.label.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         if (post.tip.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.xs),
           Text(
             'Tip: ${post.tip}',
-            style: AppTextStyles.label.copyWith(color: AppColors.textSecondary),
+            style: AppTextStyles.label.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ],

@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/router/app_routes.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/validators.dart';
@@ -130,7 +129,7 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
                     Text(
                       'Step 2 of 2 · Profile',
                       style: AppTextStyles.label.copyWith(
-                        color: AppColors.textSecondary,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.lg),
@@ -149,7 +148,7 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
                           return const Iterable<String>.empty();
                         }
                         return _universities.where(
-                              (u) => u
+                          (u) => u
                               .toLowerCase()
                               .split(' ')
                               .any((word) => word.startsWith(query)),

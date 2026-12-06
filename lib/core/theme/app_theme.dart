@@ -5,6 +5,26 @@ import 'app_spacing.dart';
 import 'app_text_styles.dart';
 
 abstract final class AppTheme {
+  static final dark = ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    fontFamily: AppTextStyles.fontFamily,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: AppColors.primary,
+      brightness: Brightness.dark,
+    ),
+    textTheme: const TextTheme(
+      headlineSmall: AppTextStyles.heading,
+      titleLarge: AppTextStyles.title,
+      bodyLarge: AppTextStyles.body,
+      labelLarge: AppTextStyles.label,
+    ).apply(bodyColor: Colors.white, displayColor: Colors.white),
+    inputDecorationTheme: const InputDecorationTheme(
+      border: OutlineInputBorder(),
+      contentPadding: EdgeInsets.all(AppSpacing.md),
+    ),
+  );
+
   static final light = ThemeData(
     useMaterial3: true,
     fontFamily: AppTextStyles.fontFamily,

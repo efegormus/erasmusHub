@@ -9,6 +9,8 @@ import '../services/firebase_services.dart';
 import '../services/firestore_profile_repository.dart';
 import '../services/repositories/auth_repository.dart';
 import '../services/repositories/profile_repository.dart';
+import '../services/preferences_service.dart';
+import 'settings_provider.dart';
 import 'profile_provider.dart';
 import 'session_provider.dart';
 
@@ -19,16 +21,22 @@ class AppProviders extends StatelessWidget {
     required this.child,
     this.authRepository,
     this.profileRepository,
+    this.preferencesService,
   });
 
   final FirebaseServices services;
   final Widget child;
   final AuthRepository? authRepository;
   final ProfileRepository? profileRepository;
+  final PreferencesService? preferencesService;
 
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
+      ChangeNotifierProvider<SettingsProvider>(
+        create: (_) =>
+            SettingsProvider(preferencesService ?? PreferencesService()),
+      ),
       Provider<FirebaseServices>.value(value: services),
       Provider<FirebaseApp>.value(value: services.app),
       Provider<FirebaseAuth>.value(value: services.auth),

@@ -5,7 +5,6 @@ import '../../core/data/posts_data.dart';
 import '../../core/data/profile_data.dart';
 import '../../core/data/student_data.dart';
 import '../../core/router/app_routes.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/student.dart';
@@ -87,17 +86,17 @@ class _MatchesScreenState extends State<MatchesScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.groups,
                         size: 48,
-                        color: AppColors.primary,
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       Text(
                         'No returned students from this university and '
                         'department yet.',
                         style: AppTextStyles.body.copyWith(
-                          color: AppColors.textSecondary,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -134,7 +133,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                   child: Text(
                     'Contact links are visible to signed-in students only.',
                     style: AppTextStyles.label.copyWith(
-                      color: AppColors.textSecondary,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.w400,
                     ),
                   ),

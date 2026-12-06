@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/data/university_data.dart';
 import '../../core/router/app_routes.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/post.dart';
@@ -127,7 +126,8 @@ class _UniversityDetailScreenState extends State<UniversityDetailScreen> {
                 else if (posts.isEmpty)
                   const EmptyState(
                     icon: Icons.edit_note,
-                    message: 'No posts yet. Be the first to share your '
+                    message:
+                        'No posts yet. Be the first to share your '
                         'experience.',
                   )
                 else
@@ -167,16 +167,16 @@ class _PostSummaryCard extends StatelessWidget {
             post.title,
             style: AppTextStyles.body.copyWith(
               fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
             '${post.author} · ${post.term} · '
             '${comments == 1 ? '1 comment' : '$comments comments'}',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),
@@ -193,9 +193,8 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final average = overallAverage(university.id);
     final postCount = postsForUniversity(university.id).length;
-    final secondary = Theme.of(
-      context,
-    ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary);
+    final secondary = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -214,7 +213,7 @@ class _Header extends StatelessWidget {
               average == null ? '–' : average.toStringAsFixed(1),
               style: AppTextStyles.heading.copyWith(
                 fontSize: 32,
-                color: AppColors.textPrimary,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
             StarRating(value: average ?? 0, size: 20),

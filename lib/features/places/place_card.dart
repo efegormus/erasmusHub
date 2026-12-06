@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/place.dart';
@@ -43,7 +42,7 @@ class PlaceCard extends StatelessWidget {
                 Text(
                   '${place.category.label} · ${place.city}',
                   style: AppTextStyles.label.copyWith(
-                    color: AppColors.textSecondary,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
@@ -55,7 +54,7 @@ class PlaceCard extends StatelessWidget {
                     Text(
                       place.rating.toStringAsFixed(1),
                       style: AppTextStyles.label.copyWith(
-                        color: AppColors.textSecondary,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -76,7 +75,7 @@ class PlaceCard extends StatelessWidget {
             IconButton(
               tooltip: 'Remove ${place.name}',
               icon: const Icon(Icons.delete_outline),
-              color: AppColors.textSecondary,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
               onPressed: onRemove,
             ),
         ],
@@ -105,7 +104,7 @@ class _Thumbnail extends StatelessWidget {
       child: SizedBox.square(
         dimension: _size,
         child: ColoredBox(
-          color: AppColors.background,
+          color: Theme.of(context).colorScheme.surface,
           child: url == null || url.trim().isEmpty
               ? _fallback
               : Image.network(

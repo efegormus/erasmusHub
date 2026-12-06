@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/data/university_data.dart';
 import '../../core/router/app_routes.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/validators.dart';
 import '../../shared/widgets/app_button.dart';
@@ -25,8 +24,10 @@ class _AddUniversityScreenState extends State<AddUniversityScreen> {
   final _name = TextEditingController();
   final _city = TextEditingController();
   String? _country;
+
   /// Blocks a second submit while the confirmation dialog is open.
   bool _saving = false;
+
   /// After the first submit, errors update while the user edits.
   AutovalidateMode _autovalidate = AutovalidateMode.disabled;
 
@@ -110,7 +111,7 @@ class _AddUniversityScreenState extends State<AddUniversityScreen> {
                     'Cannot find your university? Add it so others can '
                     'find it too.',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textSecondary,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.lg),
@@ -131,7 +132,10 @@ class _AddUniversityScreenState extends State<AddUniversityScreen> {
                       validator: _validateCountry,
                       items: [
                         for (final country in kUniversityCountries)
-                          DropdownMenuItem(value: country, child: Text(country)),
+                          DropdownMenuItem(
+                            value: country,
+                            child: Text(country),
+                          ),
                       ],
                       onChanged: (value) => setState(() => _country = value),
                     ),

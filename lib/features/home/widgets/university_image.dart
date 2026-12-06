@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
-
 /// Network photo of a university with loading and error fallbacks.
 class UniversityImage extends StatelessWidget {
   const UniversityImage({
@@ -18,12 +16,12 @@ class UniversityImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fallback = ColoredBox(
-      color: AppColors.primary.withValues(alpha: 0.08),
+      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
       child: Center(
         child: Icon(
           Icons.account_balance_outlined,
           size: iconSize,
-          color: AppColors.primary,
+          color: Theme.of(context).colorScheme.primary,
         ),
       ),
     );
@@ -39,7 +37,7 @@ class UniversityImage extends StatelessWidget {
                 if (progress == null) return child;
                 final total = progress.expectedTotalBytes;
                 return ColoredBox(
-                  color: AppColors.background,
+                  color: Theme.of(context).colorScheme.surface,
                   child: Center(
                     child: SizedBox.square(
                       dimension: iconSize,
