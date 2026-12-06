@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/pump_app.dart';
+import 'support/fake_backend.dart';
+
+import 'package:erasmus_hub/services/repositories/auth_repository.dart';
 
 void main() {
   testWidgets('Forgot password goes through its three states', (tester) async {
@@ -50,8 +53,17 @@ void main() {
   testWidgets('Verify email: waiting, not verified, resend and Home', (
     tester,
   ) async {
+    final auth = FakeAuthRepository(
+      initialSession: const AuthSession(
+        uid: 'student',
+        email: 'utku.batmaz@sabanciuniv.edu',
+        emailVerified: false,
+      ),
+    );
+    addTearDown(auth.dispose);
     final router = await pumpApp(
       tester,
+      authRepository: auth,
       path: '/verify-email?email=utku.batmaz%40sabanciuniv.edu',
     );
     expect(find.text('utku.batmaz@sabanciuniv.edu'), findsOneWidget);
