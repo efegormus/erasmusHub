@@ -112,6 +112,20 @@ class OwnerRulesTest(unittest.TestCase):
                         self.assert_status(403, method, path, caller,
                                            document('closed') if method == 'PATCH' else None)
 
+    def test_04_mixed_owner_batch_is_denied_atomically(self):
+        alice, token = self.accounts[0]
+        bob, _ = self.accounts[1]
+        status, _ = request('POST', f'{BASE}:commit', {
+            'writes': [
+                {'update': {'name': f'projects/{PROJECT}/databases/(default)/documents/users/{uid}',
+                            **document('batch-intrusion')}}
+                for uid in (alice, bob)
+            ],
+        }, token)
+        self.assertEqual(status, 403)
+        profile = self.assert_status(200, 'GET', f'users/{alice}', token)
+        self.assertEqual(profile['fields']['name']['stringValue'], 'existing')
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
