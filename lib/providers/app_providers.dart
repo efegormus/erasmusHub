@@ -7,10 +7,15 @@ import 'package:provider/provider.dart';
 import '../services/firebase_auth_repository.dart';
 import '../services/firebase_services.dart';
 import '../services/firestore_profile_repository.dart';
+import '../services/firestore_university_repository.dart';
+import '../services/placeholder_post_repository.dart';
 import '../services/repositories/auth_repository.dart';
+import '../services/repositories/post_repository.dart';
 import '../services/repositories/profile_repository.dart';
+import '../services/repositories/university_repository.dart';
 import 'profile_provider.dart';
 import 'session_provider.dart';
+import 'university_provider.dart';
 
 class AppProviders extends StatelessWidget {
   const AppProviders({
@@ -19,12 +24,16 @@ class AppProviders extends StatelessWidget {
     required this.child,
     this.authRepository,
     this.profileRepository,
+    this.universityRepository,
+    this.postRepository,
   });
 
   final FirebaseServices services;
   final Widget child;
   final AuthRepository? authRepository;
   final ProfileRepository? profileRepository;
+  final UniversityRepository? universityRepository;
+  final PostRepository? postRepository;
 
   @override
   Widget build(BuildContext context) => MultiProvider(
@@ -51,6 +60,23 @@ class AppProviders extends StatelessWidget {
             (profile ?? ProfileProvider(context.read<ProfileRepository>()))
               ..bind(session.session?.uid),
         lazy: false,
+      ),
+      Provider<UniversityRepository>(
+        create: (context) =>
+            universityRepository ??
+            FirestoreUniversityRepository(context.read<FirebaseFirestore>()),
+      ),
+      // Placeholder until the Firestore PostRepository is added.
+      Provider<PostRepository>(
+        create: (_) => postRepository ?? const PlaceholderPostRepository(),
+      ),
+      ChangeNotifierProxyProvider<SessionProvider, UniversityProvider>(
+        // Created lazily when Home first reads it (Home is behind the auth
+        // guard); bindUser restarts the listener when the account changes.
+        create: (context) =>
+            UniversityProvider(context.read<UniversityRepository>()),
+        update: (context, session, universities) =>
+            universities!..bindUser(session.session?.uid),
       ),
     ],
     child: child,
