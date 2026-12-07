@@ -65,15 +65,43 @@ void main() {
   testWidgets('Removing an experience card works and can be undone', (
     tester,
   ) async {
-    await openProfile(tester);
+    final repository = FakeProfileRepository();
+    await openProfile(tester, repository: repository);
     await openEdit(tester);
     expect(find.text('TU Delft · Fall 2026'), findsOneWidget);
     await tester.tap(find.byTooltip('Remove experience').first);
     await tester.pumpAndSettle();
     expect(find.text('TU Delft · Fall 2026'), findsNothing);
+    expect(repository.current!.experiences, hasLength(1));
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(find.text('TU Delft · Fall 2026'), findsOneWidget);
+    expect(repository.current!.experiences, hasLength(2));
+  });
+
+  testWidgets('Profile lists the experiences loaded from the provider', (
+    tester,
+  ) async {
+    await openProfile(tester);
+    expect(find.text('Uppsala University · Spring 2025'), findsOneWidget);
+  });
+
+  testWidgets('A failed experience removal keeps it and shows a message', (
+    tester,
+  ) async {
+    final repository = FakeProfileRepository(
+      saveError: FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'permission-denied',
+      ),
+    );
+    await openProfile(tester, repository: repository);
+    await openEdit(tester);
+    await tester.tap(find.byTooltip('Remove experience').first);
+    await tester.pumpAndSettle();
+    expect(find.text('TU Delft · Fall 2026'), findsOneWidget);
+    expect(find.text('Undo'), findsNothing);
+    expect(find.byType(SnackBar), findsOneWidget);
   });
 
   testWidgets('Edit form validates inline and confirms before returning', (

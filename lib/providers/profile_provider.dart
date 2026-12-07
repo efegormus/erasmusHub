@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/exchange_experience.dart';
 import '../models/user_profile.dart';
 import '../services/repositories/profile_repository.dart';
 
@@ -68,6 +69,19 @@ class ProfileProvider extends ChangeNotifier {
   }
 
   Future<void> save(UserProfile profile) => _repository.saveProfile(profile);
+
+  /// Adds a new experience or overwrites the one with the same id.
+  Future<void> saveExperience(ExchangeExperience experience) {
+    final uid = _uid;
+    if (uid == null) throw StateError('No signed-in user.');
+    return _repository.saveExperience(uid, experience);
+  }
+
+  Future<void> deleteExperience(String experienceId) {
+    final uid = _uid;
+    if (uid == null) throw StateError('No signed-in user.');
+    return _repository.deleteExperience(uid, experienceId);
+  }
 
   Future<void> deleteProfile(String uid) => _repository.deleteProfile(uid);
 

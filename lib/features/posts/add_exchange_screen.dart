@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/data/posts_data.dart';
-import '../profile/profile_store.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/exchange_experience.dart';
+import '../../providers/profile_provider.dart';
+import '../auth/auth_error_messages.dart';
 import 'widgets/confirmation_dialog.dart';
 import 'widgets/form_widgets.dart';
 
@@ -65,7 +67,7 @@ class _AddExchangeScreenState extends State<AddExchangeScreen> {
         country: university.country,
         program: _program,
         term: _term!,
-        department: profileStore.value.major,
+        department: context.read<ProfileProvider>().profile?.major ?? '',
         status: status,
       ),
       status: status,
@@ -82,8 +84,19 @@ class _AddExchangeScreenState extends State<AddExchangeScreen> {
     if (context.canPop()) {
       context.pop(result);
     } else {
-      profileStore.addExperience(result.experience);
-      context.go(AppRoutes.editProfile);
+      // Opened by URL: nobody collects the result, so save it here.
+      final provider = context.read<ProfileProvider>();
+      final messenger = ScaffoldMessenger.of(context);
+      final router = GoRouter.of(context);
+      try {
+        await provider.saveExperience(result.experience);
+      } catch (error) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(authErrorMessage(error))));
+        return;
+      }
+      router.go(AppRoutes.editProfile);
     }
   }
 

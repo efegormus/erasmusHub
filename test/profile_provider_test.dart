@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:erasmus_hub/models/exchange_experience.dart';
 import 'package:erasmus_hub/models/user_profile.dart';
 import 'package:erasmus_hub/providers/profile_provider.dart';
 import 'package:erasmus_hub/services/repositories/profile_repository.dart';
@@ -17,6 +18,18 @@ class _FakeProfileRepository implements ProfileRepository {
 
   @override
   Future<void> deleteProfile(String uid) async {}
+
+  final List<String> experienceCalls = [];
+
+  @override
+  Future<void> saveExperience(
+    String uid,
+    ExchangeExperience experience,
+  ) async => experienceCalls.add('save:$uid:${experience.id}');
+
+  @override
+  Future<void> deleteExperience(String uid, String experienceId) async =>
+      experienceCalls.add('delete:$uid:$experienceId');
 }
 
 const _profile = UserProfile(
@@ -70,5 +83,27 @@ void main() {
     await provider.save(_profile);
     expect(repo.saved?.id, 'u1');
     provider.dispose();
+  });
+
+  test('experiences are saved and deleted for the bound user', () async {
+    final repo = _FakeProfileRepository();
+    final provider = ProfileProvider(repo)..bind('u1');
+    const experience = ExchangeExperience(
+      id: 'e1',
+      hostUniversity: 'TU Delft',
+      city: 'Delft',
+      country: 'Netherlands',
+      program: ExchangeProgram.erasmus,
+      term: 'Fall 2026',
+      department: 'CS',
+    );
+    await provider.saveExperience(experience);
+    await provider.deleteExperience('e1');
+    expect(repo.experienceCalls, ['save:u1:e1', 'delete:u1:e1']);
+  });
+
+  test('experience changes need a signed-in user', () {
+    final provider = ProfileProvider(_FakeProfileRepository());
+    expect(() => provider.deleteExperience('e1'), throwsStateError);
   });
 }

@@ -62,6 +62,17 @@ class FirestoreProfileRepository implements ProfileRepository {
       _user(profile.id).set(profile.toMap(), SetOptions(merge: true));
 
   @override
+  Future<void> saveExperience(String uid, ExchangeExperience experience) =>
+      _user(uid)
+          .collection('experiences')
+          .doc(experience.id)
+          .set(experience.toMap());
+
+  @override
+  Future<void> deleteExperience(String uid, String experienceId) =>
+      _user(uid).collection('experiences').doc(experienceId).delete();
+
+  @override
   Future<void> deleteProfile(String uid) async {
     final experiences = await _user(uid).collection('experiences').get();
     final batch = _db.batch();

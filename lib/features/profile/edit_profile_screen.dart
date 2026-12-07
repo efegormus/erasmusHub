@@ -8,10 +8,8 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/validators.dart';
 import '../../models/exchange_experience.dart';
-import '../../models/user_profile.dart';
 import '../../providers/profile_provider.dart';
 import '../auth/auth_error_messages.dart';
-import 'profile_store.dart';
 import '../posts/add_exchange_screen.dart';
 import 'widgets/experience_card.dart';
 
@@ -67,10 +65,33 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         : 'Enter a valid phone number.';
   }
 
-  void _removeExperience(ExchangeExperience experience) {
-    final index = profileStore.value.experiences.indexOf(experience);
-    profileStore.removeExperience(experience.id);
-    ScaffoldMessenger.of(context)
+  /// Adds or updates an experience in Firestore and reports a failure.
+  Future<bool> _saveExperience(ExchangeExperience experience) async {
+    final provider = context.read<ProfileProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await provider.saveExperience(experience);
+      return true;
+    } catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(authErrorMessage(error))));
+      return false;
+    }
+  }
+
+  Future<void> _removeExperience(ExchangeExperience experience) async {
+    final provider = context.read<ProfileProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await provider.deleteExperience(experience.id);
+    } catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(authErrorMessage(error))));
+      return;
+    }
+    messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
@@ -79,7 +100,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           content: Text('${experience.hostUniversity} removed'),
           action: SnackBarAction(
             label: 'Undo',
-            onPressed: () => profileStore.restoreExperience(index, experience),
+            onPressed: () => _saveExperience(experience),
           ),
         ),
       );
@@ -91,19 +112,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       extra: existing,
     );
     if (!mounted || result == null) return;
-    final experience = result.experience.copyWith(status: result.status);
-    if (existing == null) {
-      profileStore.addExperience(experience);
-    } else {
-      profileStore.update(
-        profileStore.value.copyWith(
-          experiences: [
-            for (final item in profileStore.value.experiences)
-              if (item.id == existing.id) experience else item,
-          ],
-        ),
-      );
-    }
+    await _saveExperience(result.experience.copyWith(status: result.status));
   }
 
   Future<void> _save() async {
@@ -194,6 +203,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final experiences =
+        context.watch<ProfileProvider>().profile?.experiences ??
+        const <ExchangeExperience>[];
     return Scaffold(
       appBar: AppBar(title: const Text('Edit profile')),
       body: SafeArea(
@@ -252,34 +264,29 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       style: AppTextStyles.title,
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    ValueListenableBuilder<UserProfile>(
-                      valueListenable: profileStore,
-                      builder: (context, profile, _) {
-                        if (profile.experiences.isEmpty) {
-                          return Text(
-                            'No experiences yet.',
-                            style: AppTextStyles.body.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                          );
-                        }
-                        return Column(
-                          children: [
-                            for (final experience in profile.experiences)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  bottom: AppSpacing.sm,
-                                ),
-                                child: ExperienceCard(
-                                  experience: experience,
-                                  onEdit: () => _openExchange(experience),
-                                  onDelete: () => _removeExperience(experience),
-                                ),
+                    if (experiences.isEmpty)
+                      Text(
+                        'No experiences yet.',
+                        style: AppTextStyles.body.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      )
+                    else
+                      Column(
+                        children: [
+                          for (final experience in experiences)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpacing.sm,
                               ),
-                          ],
-                        );
-                      },
-                    ),
+                              child: ExperienceCard(
+                                experience: experience,
+                                onEdit: () => _openExchange(experience),
+                                onDelete: () => _removeExperience(experience),
+                              ),
+                            ),
+                        ],
+                      ),
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
