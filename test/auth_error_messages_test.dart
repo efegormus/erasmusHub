@@ -13,6 +13,10 @@ void main() {
       contains('incorrect'),
     );
     expect(
+      authErrorMessage(FirebaseAuthException(code: 'requires-recent-login')),
+      contains('log in again'),
+    );
+    expect(
       authErrorMessage(FirebaseAuthException(code: 'network-request-failed')),
       contains('internet'),
     );

@@ -22,6 +22,7 @@ Future<GoRouter> openProfile(
   Size size = const Size(360, 640),
   double textScale = 1,
   FakeProfileRepository? repository,
+  FakeAuthRepository? auth,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -29,14 +30,14 @@ Future<GoRouter> openProfile(
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  final auth = FakeAuthRepository(initialSession: _session);
-  addTearDown(auth.dispose);
+  final authRepository = auth ?? FakeAuthRepository(initialSession: _session);
+  addTearDown(authRepository.dispose);
   final profiles = repository ?? FakeProfileRepository();
   addTearDown(profiles.dispose);
   return pumpApp(
     tester,
     path: AppRoutes.profile,
-    authRepository: auth,
+    authRepository: authRepository,
     profileRepository: profiles,
   );
 }
@@ -123,8 +124,16 @@ void main() {
     expect(find.text('Ada Lovelace'), findsOneWidget);
   });
 
-  testWidgets('Delete account asks for confirmation first', (tester) async {
-    final router = await openProfile(tester);
+  testWidgets('Delete account asks for the password before deleting', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository(initialSession: _session);
+    final repository = FakeProfileRepository();
+    final router = await openProfile(
+      tester,
+      repository: repository,
+      auth: auth,
+    );
     await openEdit(tester);
     await tester.ensureVisible(find.text('Delete account'));
     await tester.tap(find.text('Delete account'));
@@ -133,11 +142,57 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, AppRoutes.editProfile);
+    expect(auth.calls, isEmpty);
     await tester.tap(find.text('Delete account'));
     await tester.pumpAndSettle();
+    final field = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(field, 'secret-123');
+    await tester.pump();
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
+    expect(auth.calls, ['reauthenticate', 'deleteAccount']);
+    expect(auth.lastPassword, 'secret-123');
+    expect(repository.current, isNull);
     expect(router.state.uri.path, AppRoutes.login);
+  });
+
+  testWidgets('A wrong password keeps the account and shows a message', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository(
+      initialSession: _session,
+      actionError: FirebaseException(
+        plugin: 'firebase_auth',
+        code: 'invalid-credential',
+      ),
+    );
+    final repository = FakeProfileRepository();
+    final router = await openProfile(
+      tester,
+      repository: repository,
+      auth: auth,
+    );
+    await openEdit(tester);
+    await tester.ensureVisible(find.text('Delete account'));
+    await tester.tap(find.text('Delete account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'wrong-password',
+    );
+    await tester.pump();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Email or password is incorrect.'), findsOneWidget);
+    expect(auth.calls, ['reauthenticate']);
+    expect(repository.current, isNotNull);
+    expect(router.state.uri.path, AppRoutes.editProfile);
   });
 
   testWidgets('Profile shows the details loaded from the provider', (

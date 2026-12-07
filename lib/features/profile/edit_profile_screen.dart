@@ -9,6 +9,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/validators.dart';
 import '../../models/exchange_experience.dart';
 import '../../providers/profile_provider.dart';
+import '../../services/repositories/auth_repository.dart';
 import '../auth/auth_error_messages.dart';
 import '../posts/add_exchange_screen.dart';
 import 'widgets/experience_card.dart';
@@ -31,6 +32,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _phone;
   late ExchangeStatus _status;
   bool _saving = false;
+  bool _deleting = false;
 
   @override
   void initState() {
@@ -175,30 +177,40 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _deleteAccount() async {
-    final confirmed = await showDialog<bool>(
+    final password = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete your account?'),
-        content: const Text(
-          'Your profile and personal data will be removed permanently. '
-          'This cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+      builder: (context) => const _DeleteAccountDialog(),
     );
-    if (confirmed == true && mounted) {
-      context.go(AppRoutes.login);
+    if (password == null || !mounted) return;
+    final auth = context.read<AuthRepository>();
+    final profiles = context.read<ProfileProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final uid = profiles.profile?.id;
+    if (uid == null) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Your profile is not loaded yet. Please try again.'),
+          ),
+        );
+      return;
     }
+    setState(() => _deleting = true);
+    try {
+      // Data first, while the user is still signed in; the Auth account last.
+      await auth.reauthenticate(password);
+      await profiles.deleteProfile(uid);
+      await auth.deleteAccount();
+    } catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(authErrorMessage(error))));
+      if (mounted) setState(() => _deleting = false);
+      return;
+    }
+    router.go(AppRoutes.login);
   }
 
   @override
@@ -338,7 +350,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     TextButton(
-                      onPressed: _deleteAccount,
+                      onPressed: _deleting ? null : _deleteAccount,
                       style: TextButton.styleFrom(
                         foregroundColor: AppColors.error,
                       ),
@@ -351,6 +363,63 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Asks for the password again: Firebase needs a recent sign-in to delete.
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final _password = TextEditingController();
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Delete your account?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Your profile and personal data will be removed permanently. '
+            'This cannot be undone.',
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _password,
+            obscureText: true,
+            decoration: const InputDecoration(
+              labelText: 'Confirm with your password',
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: _password.text.isEmpty
+              ? null
+              : () => Navigator.of(context).pop(_password.text),
+          style: TextButton.styleFrom(foregroundColor: AppColors.error),
+          child: const Text('Delete'),
+        ),
+      ],
     );
   }
 }

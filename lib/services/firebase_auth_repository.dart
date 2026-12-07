@@ -52,4 +52,17 @@ class FirebaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> refreshSession() => _requiredUser.reload();
+
+  @override
+  Future<void> reauthenticate(String password) async {
+    final user = _requiredUser;
+    final email = user.email;
+    if (email == null) throw StateError('The account has no email address.');
+    await user.reauthenticateWithCredential(
+      EmailAuthProvider.credential(email: email, password: password),
+    );
+  }
+
+  @override
+  Future<void> deleteAccount() => _requiredUser.delete();
 }
