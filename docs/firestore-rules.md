@@ -5,12 +5,21 @@ Authenticated users can create, read, update and delete `users/{their UID}` and
 allowed. Sign-up does not need to wait for email verification to create a profile.
 
 Anonymous access, another user's data, listing all users, other subcollections,
-and all posts/places/universities access are denied. The catch-all false rule does
+and all posts/places access are denied. The catch-all false rule does
 not override the explicit owner allow: matching Firestore allow rules are ORed.
 
 This is the requested minimal unblock for sign-up. It intentionally does not add
 field validation, cross-user matching queries, cascading deletion, or rules for
 other feature collections. Deleting a parent document does not delete its children.
+
+## Universities
+
+Signed-in users can read and list `universities/{id}` and create a new document
+with only `name`, `name_lower`, `city`, `country` and an optional `imageUrl`.
+`name_lower` must equal `name.lower()` (the app trims the name and collapses
+spaces before saving). Updates and deletes are denied, so an existing ID, which
+the app derives from the normalized name, cannot be overwritten. Anonymous
+access stays denied.
 
 ## Regression checks
 
@@ -36,10 +45,11 @@ firebase deploy --only firestore:rules --project erasmushub-group25-2026
 ## Index configuration
 
 `firebase.json` tracks both `firestore.rules` and `firestore.indexes.json`.
-The index file intentionally has no composite indexes or single-field overrides:
-`FirestoreProfileRepository` currently reads a user document by UID and reads the
-user's experiences collection without filters or ordering. Neither query needs a
-composite index. Default automatic single-field indexing remains enabled.
+`FirestoreProfileRepository` reads a user document by UID and the user's
+experiences without filters or ordering, so it needs no composite index.
+Home filters `universities` by `country` and orders by `name_lower` (optionally
+with a `name_lower` prefix range), which needs the composite index
+`country ASC, name_lower ASC`. Default automatic single-field indexing remains enabled.
 
 Add a composite index alongside any future query that requires it. Do not open
 posts, places, universities or cross-user profile access to work around an index
