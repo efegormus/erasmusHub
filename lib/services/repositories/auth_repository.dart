@@ -22,4 +22,11 @@ abstract interface class AuthRepository {
   Future<void> sendPasswordReset(String email);
   Future<void> sendEmailVerification();
   Future<void> refreshSession();
+
+  /// Firebase only deletes an account after a recent sign-in, so the screen
+  /// asks for the password and calls this first.
+  Future<void> reauthenticate(String password);
+
+  /// Deletes the signed-in Auth account. Delete the user's data first.
+  Future<void> deleteAccount();
 }

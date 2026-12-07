@@ -21,6 +21,8 @@ String authErrorMessage(Object error) {
       case 'network-request-failed':
       case 'unavailable':
         return 'No internet connection. Check your network and try again.';
+      case 'requires-recent-login':
+        return 'For security, please log in again and try once more.';
       case 'permission-denied':
         return 'We could not save your data. Please try again later.';
     }

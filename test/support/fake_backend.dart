@@ -109,6 +109,18 @@ class FakeAuthRepository implements AuthRepository {
     emitSession(currentSession);
   }
 
+  @override
+  Future<void> reauthenticate(String password) async {
+    lastPassword = password;
+    _record('reauthenticate');
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    _record('deleteAccount');
+    emitSession(null);
+  }
+
   Future<void> dispose() => events.close();
 }
 
