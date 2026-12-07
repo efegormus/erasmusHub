@@ -49,13 +49,4 @@ class University {
 
   /// "Delft, Netherlands"
   String get location => '$city, $country';
-
-  /// True when [query] appears in the name, city or country (case-insensitive).
-  bool matches(String query) {
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return true;
-    return name.toLowerCase().contains(q) ||
-        city.toLowerCase().contains(q) ||
-        country.toLowerCase().contains(q);
-  }
 }

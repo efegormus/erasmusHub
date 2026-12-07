@@ -1,18 +1,75 @@
-import 'package:erasmus_hub/core/data/university_data.dart';
+import 'dart:async';
+
 import 'package:erasmus_hub/features/home/add_university_screen.dart';
 import 'package:erasmus_hub/features/home/home_screen.dart';
 import 'package:erasmus_hub/features/home/university_detail_screen.dart';
 import 'package:erasmus_hub/features/home/widgets/university_card.dart';
+import 'package:erasmus_hub/models/post.dart';
 import 'package:erasmus_hub/models/university.dart';
+import 'package:erasmus_hub/services/repositories/post_repository.dart';
+import 'package:erasmus_hub/services/repositories/university_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import 'support/fake_post_repository.dart';
+import 'support/fake_university_repository.dart';
 import 'support/pump_app.dart';
 
+/// Test data owned by these tests, so they do not depend on placeholder data.
+const _universities = [
+  University(
+    id: 'tu-delft',
+    name: 'TU Delft',
+    city: 'Delft',
+    country: 'Netherlands',
+  ),
+  University(
+    id: 'uppsala',
+    name: 'Uppsala University',
+    city: 'Uppsala',
+    country: 'Sweden',
+  ),
+  University(
+    id: 'lund',
+    name: 'Lund University',
+    city: 'Lund',
+    country: 'Sweden',
+  ),
+  University(
+    id: 'ku-leuven',
+    name: 'KU Leuven',
+    city: 'Leuven',
+    country: 'Belgium',
+  ),
+  University(
+    id: 'vienna',
+    name: 'University of Vienna',
+    city: 'Vienna',
+    country: 'Austria',
+  ),
+];
+
+List<Post> _posts() => [
+  fakePost(
+    'post1',
+    'tu-delft',
+    title: 'Great courses, hard housing',
+    ratings: {RatingCategory.housing: 2, RatingCategory.professors: 5},
+  ),
+  fakePost('post2', 'uppsala', title: 'Cold but lovely'),
+];
+
 /// Mehmet's screens with a small local router, so the tests do not depend
-/// on how the shared app router is wired.
-Future<GoRouter> openScreens(WidgetTester tester, String path) async {
+/// on how the shared app router is wired. Every call gets fresh fake
+/// repositories unless a test passes its own.
+Future<GoRouter> openScreens(
+  WidgetTester tester,
+  String path, {
+  UniversityRepository? repository,
+  PostRepository? posts,
+  bool settle = true,
+}) async {
   final router = GoRouter(
     initialLocation: path,
     routes: [
@@ -46,28 +103,117 @@ Future<GoRouter> openScreens(WidgetTester tester, String path) async {
       ),
     ],
   );
-  return pumpApp(tester, router: router);
+  return pumpApp(
+    tester,
+    router: router,
+    universityRepository: repository ?? FakeUniversityRepository(_universities),
+    postRepository: posts ?? FakePostRepository(_posts()),
+    settle: settle,
+  );
+}
+
+/// Opens the Country sheet and picks [country], scrolling the list to it.
+Future<void> pickCountry(WidgetTester tester, String country) async {
+  await tester.tap(find.text('Country'));
+  await tester.pumpAndSettle();
+  final sheet = find.byType(BottomSheet);
+  final option = find.descendant(of: sheet, matching: find.text(country));
+  await tester.scrollUntilVisible(
+    option,
+    100,
+    scrollable: find
+        .descendant(of: sheet, matching: find.byType(Scrollable))
+        .first,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(option);
+  await tester.pumpAndSettle();
 }
 
 void main() {
-  late List<University> original;
-  setUp(() => original = List.of(placeholderUniversities));
-  tearDown(
-    () => placeholderUniversities
-      ..clear()
-      ..addAll(original),
-  );
-
   testWidgets('Home lists universities and search narrows the list', (
     tester,
   ) async {
     await openScreens(tester, '/');
     expect(find.text('Find your destination'), findsOneWidget);
     expect(find.byType(UniversityCard), findsWidgets);
-    await tester.enterText(find.byType(TextField), 'delft');
+    // Search matches the start of the name, ignoring case.
+    await tester.enterText(find.byType(TextField), 'tu D');
     await tester.pumpAndSettle();
     expect(find.byType(UniversityCard), findsOneWidget);
     expect(find.text('TU Delft'), findsOneWidget);
+  });
+
+  testWidgets('Search and country filter are sent to the repository together', (
+    tester,
+  ) async {
+    final repository = FakeUniversityRepository(_universities);
+    await openScreens(tester, '/', repository: repository);
+    await pickCountry(tester, 'Sweden');
+    await tester.enterText(find.byType(TextField), 'Upp');
+    await tester.pumpAndSettle();
+
+    expect(repository.watchCalls.last, (prefix: 'Upp', country: 'Sweden'));
+    expect(find.byType(UniversityCard), findsOneWidget);
+    expect(find.text('Uppsala University'), findsOneWidget);
+
+    // Clearing the search keeps the country filter.
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    expect(repository.watchCalls.last, (prefix: '', country: 'Sweden'));
+    expect(find.byType(UniversityCard), findsNWidgets(2));
+  });
+
+  testWidgets('Home shows a loading state until universities arrive', (
+    tester,
+  ) async {
+    await openScreens(
+      tester,
+      '/',
+      repository: FakeUniversityRepository(_universities)..hold = true,
+      settle: false,
+    );
+    await tester.pump();
+    expect(find.text('Loading universities…'), findsOneWidget);
+    expect(find.byType(UniversityCard), findsNothing);
+  });
+
+  testWidgets('Home shows an error state and retries', (tester) async {
+    final repository = FakeUniversityRepository(_universities)
+      ..watchError = Exception('offline');
+    await openScreens(tester, '/', repository: repository);
+    expect(find.text('Could not load universities'), findsOneWidget);
+    expect(find.byType(UniversityCard), findsNothing);
+
+    repository.watchError = null;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load universities'), findsNothing);
+    expect(find.byType(UniversityCard), findsWidgets);
+  });
+
+  testWidgets('Home shows an empty state when there are no universities', (
+    tester,
+  ) async {
+    await openScreens(tester, '/', repository: FakeUniversityRepository());
+    expect(find.text('No universities found'), findsOneWidget);
+    expect(
+      find.widgetWithText(OutlinedButton, 'Add university'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Home lists universities ordered by name', (tester) async {
+    await openScreens(
+      tester,
+      '/',
+      repository: FakeUniversityRepository(_universities),
+    );
+    final names = tester
+        .widgetList<UniversityCard>(find.byType(UniversityCard))
+        .map((card) => card.university.name)
+        .toList();
+    expect(names.first, 'KU Leuven');
   });
 
   testWidgets('Home shows empty state that opens Add university', (
@@ -84,14 +230,7 @@ void main() {
 
   testWidgets('Country filter keeps only that country', (tester) async {
     await openScreens(tester, '/');
-    await tester.tap(find.text('Country'));
-    await tester.pumpAndSettle();
-    // The bottom sheet may need scrolling on a short test screen.
-    final sweden = find.text('Sweden', skipOffstage: false).last;
-    await tester.ensureVisible(sweden);
-    await tester.pumpAndSettle();
-    await tester.tap(sweden);
-    await tester.pumpAndSettle();
+    await pickCountry(tester, 'Sweden');
     expect(find.byType(UniversityCard), findsNWidgets(2));
     expect(find.text('Uppsala University'), findsOneWidget);
     expect(find.text('Lund University'), findsOneWidget);
@@ -101,7 +240,7 @@ void main() {
     tester,
   ) async {
     final router = await openScreens(tester, '/');
-    await tester.enterText(find.byType(TextField), 'delft');
+    await tester.enterText(find.byType(TextField), 'tu delft');
     await tester.pumpAndSettle();
     await tester.tap(find.text('TU Delft'));
     await tester.pumpAndSettle();
@@ -132,50 +271,202 @@ void main() {
     );
   });
 
+  const charles = University(
+    id: 'charles-university',
+    name: 'Charles University',
+    city: 'Prague',
+    country: 'Czechia',
+  );
+
+  testWidgets('Detail shows a loading state, then the university', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    await openScreens(
+      tester,
+      '/universities/charles-university',
+      repository: FakeUniversityRepository([charles])..getGate = gate,
+      posts: FakePostRepository(),
+      settle: false,
+    );
+    await tester.pump();
+    expect(find.text('Loading university…'), findsOneWidget);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Charles University'), findsOneWidget);
+    expect(find.text('Prague, Czechia'), findsOneWidget);
+  });
+
+  testWidgets('Detail shows an error state and retries', (tester) async {
+    final repository = FakeUniversityRepository([charles])
+      ..getError = Exception('offline');
+    await openScreens(
+      tester,
+      '/universities/charles-university',
+      repository: repository,
+      posts: FakePostRepository(),
+    );
+    expect(find.text('Could not load this university'), findsOneWidget);
+
+    repository.getError = null;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Prague, Czechia'), findsOneWidget);
+  });
+
+  testWidgets('Detail averages the ratings of the posts from the repository', (
+    tester,
+  ) async {
+    await openScreens(
+      tester,
+      '/universities/charles-university',
+      repository: FakeUniversityRepository([charles]),
+      posts: FakePostRepository([
+        fakePost(
+          'p1',
+          'charles-university',
+          title: 'Cheap and fun',
+          ratings: {RatingCategory.housing: 2, RatingCategory.safety: 5},
+        ),
+        fakePost(
+          'p2',
+          'charles-university',
+          title: 'Great professors',
+          ratings: {RatingCategory.housing: 4},
+        ),
+        fakePost('p3', 'lund', title: 'Other university'),
+      ]),
+    );
+    // Housing (2 + 4) / 2, safety 5, overall (2 + 5 + 4) / 3.
+    expect(find.text('3.0'), findsOneWidget);
+    expect(find.text('5.0'), findsOneWidget);
+    expect(find.text('3.7'), findsOneWidget);
+    expect(find.text('· 2 posts'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Great professors'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Cheap and fun'), findsOneWidget);
+    expect(find.text('Other university'), findsNothing);
+  });
+
+  testWidgets('Detail keeps the header when posts fail to load', (
+    tester,
+  ) async {
+    await openScreens(
+      tester,
+      '/universities/charles-university',
+      repository: FakeUniversityRepository([charles]),
+      posts: FakePostRepository()..watchError = Exception('offline'),
+    );
+    expect(find.text('Prague, Czechia'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Could not load posts'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Could not load posts'), findsOneWidget);
+  });
+
   testWidgets('Unknown university id is recoverable', (tester) async {
     await openScreens(tester, '/universities/nowhere');
     expect(find.text('This university is not available.'), findsOneWidget);
   });
 
-  testWidgets('Add university validates, rejects duplicates and confirms', (
+  /// Fills the Add university form; [name] goes in the first field.
+  Future<void> fillAddForm(WidgetTester tester, String name) async {
+    await tester.enterText(find.byType(TextFormField).first, name);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Austria').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'Graz');
+  }
+
+  final submit = find.widgetWithText(FilledButton, 'Add university');
+
+  testWidgets('Add university validates and saves to the repository', (
     tester,
   ) async {
-    final router = await openScreens(tester, '/');
+    final repository = FakeUniversityRepository(_universities);
+    final router = await openScreens(tester, '/', repository: repository);
     router.push('/add-university');
     await tester.pumpAndSettle();
-    final submit = find.widgetWithText(FilledButton, 'Add university');
 
     await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(find.text('This field is required.'), findsNWidgets(2));
     expect(find.text('Please select a country.'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextFormField).first, 'tu delft');
+    await fillAddForm(tester, '  University   of Graz ');
     await tester.tap(submit);
     await tester.pumpAndSettle();
+
+    expect(router.state.uri.path, '/');
     expect(
-      find.text('This university is already in the list.'),
+      find.text('University of Graz is now in the list and can be searched.'),
       findsOneWidget,
     );
+    final saved = repository.universities.last;
+    expect(saved.name, 'University of Graz');
+    expect(saved.city, 'Graz');
+    expect(saved.country, 'Austria');
+    // Home listens to the repository, so the new card appears by itself.
+    await tester.enterText(find.byType(TextField), 'university of g');
+    await tester.pumpAndSettle();
+    expect(find.text('University of Graz'), findsOneWidget);
+  });
 
-    await tester.enterText(
-      find.byType(TextFormField).first,
-      'University of Graz',
-    );
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
+  testWidgets('Add university rejects a duplicate name', (tester) async {
+    final repository = FakeUniversityRepository(_universities);
+    final router = await openScreens(tester, '/', repository: repository);
+    router.push('/add-university');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Austria').last);
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).last, 'Graz');
+
+    await fillAddForm(tester, 'tu   DELFT');
     await tester.tap(submit);
     await tester.pumpAndSettle();
-    expect(find.text('University added'), findsOneWidget);
-    // The saved name must not be flagged as a duplicate behind the dialog.
-    expect(find.text('This university is already in the list.'), findsNothing);
-    await tester.tap(find.text('OK'));
+    expect(router.state.uri.path, '/add-university');
+    // Shown on the field and in a SnackBar.
+    expect(
+      find.text('This university is already in the list.'),
+      findsNWidgets(2),
+    );
+    expect(repository.universities, hasLength(_universities.length));
+
+    // Editing the name clears the field error.
+    await tester.enterText(find.byType(TextFormField).first, 'TU Graz');
     await tester.pumpAndSettle();
-    expect(router.state.uri.path, '/');
-    expect(universityNameExists('University of Graz'), isTrue);
+    expect(
+      find.descendant(
+        of: find.byType(Form),
+        matching: find.text('This university is already in the list.'),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('Add university shows an error SnackBar when saving fails', (
+    tester,
+  ) async {
+    final repository = FakeUniversityRepository(_universities)
+      ..createError = Exception('permission-denied');
+    final router = await openScreens(tester, '/', repository: repository);
+    router.push('/add-university');
+    await tester.pumpAndSettle();
+
+    await fillAddForm(tester, 'University of Graz');
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/add-university');
+    expect(
+      find.text('Could not add the university. Please try again.'),
+      findsOneWidget,
+    );
+    // The button works again for a retry.
+    expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
   });
 
   testWidgets('Add university clears errors while the user fixes fields', (
