@@ -8,7 +8,7 @@ import '../services/firebase_auth_repository.dart';
 import '../services/firebase_services.dart';
 import '../services/firestore_profile_repository.dart';
 import '../services/firestore_university_repository.dart';
-import '../services/placeholder_post_repository.dart';
+import '../services/firestore_post_repository.dart';
 import '../services/repositories/auth_repository.dart';
 import '../services/repositories/post_repository.dart';
 import '../services/repositories/profile_repository.dart';
@@ -66,9 +66,10 @@ class AppProviders extends StatelessWidget {
             universityRepository ??
             FirestoreUniversityRepository(context.read<FirebaseFirestore>()),
       ),
-      // Placeholder until the Firestore PostRepository is added.
       Provider<PostRepository>(
-        create: (_) => postRepository ?? const PlaceholderPostRepository(),
+        create: (context) =>
+            postRepository ??
+            FirestorePostRepository(context.read<FirebaseFirestore>()),
       ),
       ChangeNotifierProxyProvider<SessionProvider, UniversityProvider>(
         // Created lazily when Home first reads it (Home is behind the auth
