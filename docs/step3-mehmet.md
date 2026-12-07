@@ -15,8 +15,8 @@ signed-in account changes. Home, Add university and University detail read
 their data only through providers (`context.watch` / `context.read`) and use
 the shared `LoadingView`, `EmptyView`, `ErrorView` and `showAppSnackBar`
 widgets. University detail loads the document and that university's posts
-through the `PostRepository` interface (a placeholder implementation until the
-Firestore post repository is ready) and computes the category averages from
+through the `PostRepository` interface (İbrahim's `FirestorePostRepository`)
+and computes the category averages from
 those posts. A seed entry point (`tool/seed_universities.dart`) adds 16 real
 universities without storing any credentials. All Home and University tests
 now run on fake repositories, and I added 24 tests for loading, empty and
