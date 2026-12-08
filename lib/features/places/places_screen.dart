@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/data/place_data.dart';
 import '../../core/router/app_routes.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/place.dart';
@@ -182,13 +181,15 @@ class _EmptyState extends StatelessWidget {
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Icon(Icons.place, size: 48, color: AppColors.error),
+        Icon(Icons.place, size: 48, color: Theme.of(context).colorScheme.error),
         const SizedBox(height: AppSpacing.sm),
         Text(
           category == null
               ? 'No places rated in $city yet.'
               : 'No ${category!.label} places rated in $city yet.',
-          style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+          style: AppTextStyles.body.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: AppSpacing.md),

@@ -12,6 +12,8 @@ import '../services/firestore_post_repository.dart';
 import '../services/repositories/auth_repository.dart';
 import '../services/repositories/post_repository.dart';
 import '../services/repositories/profile_repository.dart';
+import '../services/preferences_service.dart';
+import 'settings_provider.dart';
 import '../services/repositories/university_repository.dart';
 import 'profile_provider.dart';
 import 'session_provider.dart';
@@ -24,6 +26,7 @@ class AppProviders extends StatelessWidget {
     required this.child,
     this.authRepository,
     this.profileRepository,
+    this.preferencesService,
     this.universityRepository,
     this.postRepository,
   });
@@ -32,12 +35,20 @@ class AppProviders extends StatelessWidget {
   final Widget child;
   final AuthRepository? authRepository;
   final ProfileRepository? profileRepository;
+  final PreferencesService? preferencesService;
   final UniversityRepository? universityRepository;
   final PostRepository? postRepository;
 
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
+      Provider<PreferencesService>(
+        create: (_) => preferencesService ?? PreferencesService(),
+      ),
+      ChangeNotifierProvider<SettingsProvider>(
+        create: (context) =>
+            SettingsProvider(context.read<PreferencesService>()),
+      ),
       Provider<FirebaseServices>.value(value: services),
       Provider<FirebaseApp>.value(value: services.app),
       Provider<FirebaseAuth>.value(value: services.auth),

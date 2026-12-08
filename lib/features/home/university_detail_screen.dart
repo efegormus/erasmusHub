@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/router/app_routes.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/post.dart';
@@ -212,15 +211,16 @@ class _PostSummaryCard extends StatelessWidget {
             post.title,
             style: AppTextStyles.body.copyWith(
               fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
             '${post.author} · ${post.term} · '
             '${comments == 1 ? '1 comment' : '$comments comments'}',
-            style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(color: AppColors.textSecondary),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),
@@ -239,7 +239,7 @@ class _Header extends StatelessWidget {
     final average = detail.overallAverage;
     final postCount = detail.posts.length;
     final secondary = Theme.of(context).textTheme.bodyMedium
-        ?.copyWith(color: AppColors.textSecondary);
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -258,7 +258,7 @@ class _Header extends StatelessWidget {
               average == null ? '–' : average.toStringAsFixed(1),
               style: AppTextStyles.heading.copyWith(
                 fontSize: 32,
-                color: AppColors.textPrimary,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
             StarRating(value: average ?? 0, size: 20),

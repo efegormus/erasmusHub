@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../../core/data/university_data.dart';
 import '../../core/router/app_routes.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/university.dart';
@@ -175,7 +174,9 @@ class _HomeScreenState extends State<HomeScreen> {
     children: [
       Text(
         'Find your destination',
-        style: AppTextStyles.heading.copyWith(color: AppColors.textPrimary),
+        style: AppTextStyles.heading.copyWith(
+          color: Theme.of(context).colorScheme.onSurface,
+        ),
       ),
       const SizedBox(height: AppSpacing.md),
       TextField(
@@ -193,11 +194,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   onPressed: _clearQuery,
                 ),
           filled: true,
-          fillColor: AppColors.surface,
+          fillColor: Theme.of(context).colorScheme.surface,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: AppColors.border),
+            borderSide: BorderSide(
+              color: Theme.of(context).colorScheme.outline,
+            ),
           ),
         ),
       ),

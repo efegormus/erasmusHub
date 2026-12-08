@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/student.dart';
@@ -22,7 +21,7 @@ class StudentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final secondary = AppTextStyles.label.copyWith(
-      color: AppColors.textSecondary,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
       fontWeight: FontWeight.w400,
     );
     final contacts = {

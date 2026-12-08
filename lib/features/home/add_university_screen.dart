@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../../core/data/university_data.dart';
 import '../../core/router/app_routes.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/validators.dart';
 import '../../models/university.dart';
@@ -143,8 +142,9 @@ class _AddUniversityScreenState extends State<AddUniversityScreen> {
                   Text(
                     'Cannot find your university? Add it so others can '
                     'find it too.',
-                    style: Theme.of(context).textTheme.bodyMedium
-                        ?.copyWith(color: AppColors.textSecondary),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   AppTextField(

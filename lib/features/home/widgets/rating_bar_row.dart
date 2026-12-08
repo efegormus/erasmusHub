@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 
 /// "Housing ▬▬▬▬░░ 2.6" row for the University detail average ratings.
@@ -34,8 +33,9 @@ class RatingBarRow extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: (value ?? 0) / 5,
                     minHeight: 6,
-                    color: AppColors.primary,
-                    backgroundColor: AppColors.border.withValues(alpha: 0.5),
+                    color: Theme.of(context).colorScheme.primary,
+                    backgroundColor: Theme.of(context).colorScheme.outline
+                        .withValues(alpha: 0.5),
                   ),
                 ),
               ),

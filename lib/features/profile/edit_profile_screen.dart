@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/router/app_routes.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/validators.dart';
@@ -280,7 +279,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       Text(
                         'No experiences yet.',
                         style: AppTextStyles.body.copyWith(
-                          color: AppColors.textSecondary,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       )
                     else
@@ -352,7 +351,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     TextButton(
                       onPressed: _deleting ? null : _deleteAccount,
                       style: TextButton.styleFrom(
-                        foregroundColor: AppColors.error,
+                        foregroundColor: Theme.of(context).colorScheme.error,
                       ),
                       child: const Text('Delete account'),
                     ),
@@ -416,7 +415,9 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
           onPressed: _password.text.isEmpty
               ? null
               : () => Navigator.of(context).pop(_password.text),
-          style: TextButton.styleFrom(foregroundColor: AppColors.error),
+          style: TextButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.error,
+          ),
           child: const Text('Delete'),
         ),
       ],

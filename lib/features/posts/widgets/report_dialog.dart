@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 
@@ -56,7 +55,9 @@ class _ReportDialogState extends State<_ReportDialog> {
       SizedBox(
         width: double.infinity,
         child: FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
           onPressed: _reason == null
               ? null
               : () => Navigator.of(context).pop(_reason),

@@ -1,6 +1,6 @@
 # Firebase project setup
 
-## Status — 3 December 2026
+## Status
 
 Configured project: `erasmushub-group25-2026` (ErasmusHub).
 

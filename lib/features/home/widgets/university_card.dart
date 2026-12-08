@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/data/university_data.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../models/university.dart';
@@ -21,9 +20,8 @@ class UniversityCard extends StatelessWidget {
     final average = overallAverage(university.id);
     final postCount = postsForUniversity(university.id).length;
     final postLabel = postCount == 1 ? '1 post' : '$postCount posts';
-    final secondary = Theme.of(
-      context,
-    ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary);
+    final secondary = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
     return AppCard(
       onTap: onTap,
       child: Row(
@@ -42,7 +40,7 @@ class UniversityCard extends StatelessWidget {
                   university.name,
                   style: AppTextStyles.body.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 Text(university.location, style: secondary),

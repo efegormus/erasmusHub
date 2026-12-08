@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../models/comment.dart';
@@ -19,8 +18,8 @@ class CommentTile extends StatelessWidget {
       vertical: AppSpacing.sm + AppSpacing.xs,
     ),
     decoration: BoxDecoration(
-      color: AppColors.surface,
-      border: Border.all(color: AppColors.border),
+      color: Theme.of(context).colorScheme.surface,
+      border: Border.all(color: Theme.of(context).colorScheme.outline),
       borderRadius: BorderRadius.circular(12),
     ),
     child: Column(
@@ -28,7 +27,9 @@ class CommentTile extends StatelessWidget {
       children: [
         Text(
           comment.author,
-          style: AppTextStyles.label.copyWith(color: AppColors.textSecondary),
+          style: AppTextStyles.label.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(comment.text, style: AppTextStyles.body),
