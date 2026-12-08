@@ -18,6 +18,29 @@ import 'package:go_router/go_router.dart';
 Future<GoRouter> open(WidgetTester tester, String path) =>
     pumpApp(tester, path: path);
 
+/// Opens [path] as a signed-in user whose profile lives in [profiles].
+Future<GoRouter> openSignedIn(
+  WidgetTester tester,
+  String path,
+  FakeProfileRepository profiles,
+) {
+  final auth = FakeAuthRepository(
+    initialSession: const AuthSession(
+      uid: 'u1',
+      email: 'utku.batmaz@sabanciuniv.edu',
+      emailVerified: true,
+    ),
+  );
+  addTearDown(auth.dispose);
+  addTearDown(profiles.dispose);
+  return pumpApp(
+    tester,
+    path: path,
+    authRepository: auth,
+    profileRepository: profiles,
+  );
+}
+
 Future<void> tapText(WidgetTester tester, String label) async {
   await tester.ensureVisible(find.text(label).last);
   await tester.tap(find.text(label).last);
@@ -92,22 +115,23 @@ void main() {
   testWidgets(
     'Adding then editing exchange updates profile once and preserves status',
     (tester) async {
-      final originalCount = profileStore.value.experiences.length;
-      final router = await open(tester, '/profile/edit');
+      final profiles = FakeProfileRepository();
+      final router = await openSignedIn(tester, '/profile/edit', profiles);
+      final originalCount = profiles.current!.experiences.length;
       await tapText(tester, 'Add exchange');
       expect(find.byType(AddExchangeScreen), findsOneWidget);
       await tapText(tester, 'Save exchange');
       expect(find.text('Please select a university.'), findsOneWidget);
       expect(find.text('Choose Going or Returned.'), findsOneWidget);
-      expect(profileStore.value.experiences.length, originalCount);
+      expect(profiles.current!.experiences.length, originalCount);
       await choose(tester, 0, 'Lund University');
       await choose(tester, 1, 'Spring 2027');
       await tapText(tester, 'Going');
       await tapText(tester, 'Save exchange');
       await tapText(tester, 'OK');
       expect(router.state.uri.path, '/profile/edit');
-      expect(profileStore.value.experiences.length, originalCount + 1);
-      final added = profileStore.value.experiences.last;
+      expect(profiles.current!.experiences.length, originalCount + 1);
+      final added = profiles.current!.experiences.last;
       expect(added.status, ExchangeStatus.planning);
       expect(find.text('Lund University · Spring 2027'), findsOneWidget);
       final edit = find.byTooltip('Edit experience').last;
@@ -118,10 +142,10 @@ void main() {
       await tapText(tester, 'Returned');
       await tapText(tester, 'Save exchange');
       await tapText(tester, 'OK');
-      expect(profileStore.value.experiences.length, originalCount + 1);
-      expect(profileStore.value.experiences.last.id, added.id);
+      expect(profiles.current!.experiences.length, originalCount + 1);
+      expect(profiles.current!.experiences.last.id, added.id);
       expect(
-        profileStore.value.experiences.last.status,
+        profiles.current!.experiences.last.status,
         ExchangeStatus.returned,
       );
     },
@@ -129,31 +153,20 @@ void main() {
   testWidgets('Direct exchange URL saves data and returns to Edit profile', (
     tester,
   ) async {
-    final count = profileStore.value.experiences.length;
-    // Saving the profile needs a signed-in user with a loaded profile.
-    final auth = FakeAuthRepository(
-      initialSession: const AuthSession(
-        uid: 'u1',
-        email: 'utku.batmaz@sabanciuniv.edu',
-        emailVerified: true,
-      ),
-    );
     final profiles = FakeProfileRepository();
-    addTearDown(auth.dispose);
-    addTearDown(profiles.dispose);
-    final router = await pumpApp(
+    final router = await openSignedIn(
       tester,
-      path: '/profile/exchanges/new',
-      authRepository: auth,
-      profileRepository: profiles,
+      '/profile/exchanges/new',
+      profiles,
     );
+    final count = profiles.current!.experiences.length;
     await choose(tester, 0, 'TU Delft');
     await choose(tester, 1, 'Fall 2026');
     await tapText(tester, 'Going');
     await tapText(tester, 'Save exchange');
     await tapText(tester, 'OK');
     expect(router.state.uri.path, '/profile/edit');
-    expect(profileStore.value.experiences.length, count + 1);
+    expect(profiles.current!.experiences.length, count + 1);
     await tapText(tester, 'Save changes');
     await tapText(tester, 'OK');
     expect(router.state.uri.path, '/profile');
