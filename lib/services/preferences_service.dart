@@ -9,6 +9,22 @@ class PreferencesService {
       _storage ?? SharedPreferencesAsync();
 
   static const themeModeKey = 'theme_mode';
+  static const homeCountryKey = 'home_country';
+
+  /// Null represents the All countries filter.
+  Future<String?> readHomeCountry() async {
+    final value = (await _preferences.getString(homeCountryKey))?.trim();
+    return value == null || value.isEmpty ? null : value;
+  }
+
+  Future<void> writeHomeCountry(String? country) async {
+    final value = country?.trim();
+    if (value == null || value.isEmpty) {
+      await _preferences.remove(homeCountryKey);
+    } else {
+      await _preferences.setString(homeCountryKey, value);
+    }
+  }
 
   Future<ThemeMode> readThemeMode() async {
     final value = await _preferences.getString(themeModeKey);

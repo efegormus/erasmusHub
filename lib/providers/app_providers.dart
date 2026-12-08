@@ -33,9 +33,12 @@ class AppProviders extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
+      Provider<PreferencesService>(
+        create: (_) => preferencesService ?? PreferencesService(),
+      ),
       ChangeNotifierProvider<SettingsProvider>(
-        create: (_) =>
-            SettingsProvider(preferencesService ?? PreferencesService()),
+        create: (context) =>
+            SettingsProvider(context.read<PreferencesService>()),
       ),
       Provider<FirebaseServices>.value(value: services),
       Provider<FirebaseApp>.value(value: services.app),

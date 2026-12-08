@@ -415,7 +415,9 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
           onPressed: _password.text.isEmpty
               ? null
               : () => Navigator.of(context).pop(_password.text),
-          style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+          style: TextButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.error,
+          ),
           child: const Text('Delete'),
         ),
       ],

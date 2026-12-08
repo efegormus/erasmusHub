@@ -1,3 +1,7 @@
+import 'package:provider/provider.dart';
+import 'package:erasmus_hub/app.dart';
+import 'package:erasmus_hub/services/preferences_service.dart';
+
 import 'dart:async';
 
 import 'package:erasmus_hub/providers/settings_provider.dart';
@@ -17,6 +21,22 @@ class DelayedPreferences extends FakePreferencesService {
 }
 
 void main() {
+  testWidgets('Settings and country consumers share the injected preferences', (
+    tester,
+  ) async {
+    final preferences = FakePreferencesService();
+    await pumpApp(tester, preferencesService: preferences);
+    final context = tester.element(find.byType(ErasmusHubApp));
+    expect(context.read<PreferencesService>(), same(preferences));
+    await context.read<PreferencesService>().writeHomeCountry('Netherlands');
+    await context.read<SettingsProvider>().setThemeMode(ThemeMode.dark);
+    expect(preferences.mode, ThemeMode.dark);
+    expect(
+      await context.read<PreferencesService>().readHomeCountry(),
+      'Netherlands',
+    );
+  });
+
   test(
     'Restores saved mode, persists changes across provider recreation',
     () async {
