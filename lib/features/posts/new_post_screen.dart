@@ -1,19 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/data/posts_data.dart';
-import '../profile/profile_store.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/exchange_experience.dart';
 import '../../models/post.dart';
+import '../../providers/post_provider.dart';
+import '../../providers/profile_provider.dart';
+import '../../providers/session_provider.dart';
+import '../../shared/widgets/app_snack_bar.dart';
 import '../../shared/widgets/app_text_field.dart';
-import 'widgets/confirmation_dialog.dart';
 import 'widgets/form_widgets.dart';
 import 'widgets/rating_row.dart';
 
-/// New post form (screen 09). UI only: a valid post goes to the placeholder list.
+/// New post form (screen 09). A valid post is saved to Firestore through
+/// PostProvider with the signed-in user as its author.
 class NewPostScreen extends StatefulWidget {
   const NewPostScreen({super.key, this.universityId});
 
@@ -32,6 +36,7 @@ class _NewPostScreenState extends State<NewPostScreen> {
   String? _term;
   ExchangeProgram _program = ExchangeProgram.erasmus;
   final Map<RatingCategory, int> _ratings = {};
+  bool _isPublishing = false;
 
   @override
   void dispose() {
@@ -58,30 +63,53 @@ class _NewPostScreenState extends State<NewPostScreen> {
   }
 
   Future<void> _publish() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isPublishing || !_formKey.currentState!.validate()) return;
+    final uid = context.read<SessionProvider>().session?.uid;
+    if (uid == null) {
+      showAppSnackBar(
+        context,
+        message: 'Please sign in again to publish.',
+        isError: true,
+      );
+      return;
+    }
+    final profile = context.read<ProfileProvider>().profile;
+    final posts = context.read<PostProvider>();
     final university = hostUniversityById(_universityId)!;
     final tip = _tips.text.trim();
     final post = Post(
-      id: 'post${DateTime.now().microsecondsSinceEpoch}',
+      // Firestore picks the real id when the post is saved.
+      id: '',
       universityId: university.id,
       universityName: university.name,
       title: _titleFor(university.name, tip),
-      author: profileStore.value.name,
-      authorId: profileStore.value.id,
+      author: profile?.name ?? '',
+      authorId: uid,
       term: _term!,
-      major: profileStore.value.major,
+      major: profile?.major ?? '',
       program: _program,
       courses: _parseCourses(),
       ratings: Map.of(_ratings),
       tip: tip,
     );
-    placeholderPosts.insert(0, post);
-    await showConfirmationDialog(
-      context,
-      title: 'Post published',
-      message: 'Your experience is now visible on the ${university.name} page.',
-    );
+    setState(() => _isPublishing = true);
+    try {
+      await posts.createPost(post);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isPublishing = false);
+      showAppSnackBar(
+        context,
+        message: 'Could not publish your post. Please try again.',
+        isError: true,
+      );
+      return;
+    }
     if (!mounted) return;
+    showAppSnackBar(
+      context,
+      message: 'Post published on the ${university.name} page.',
+    );
     if (context.canPop()) {
       context.pop();
     } else {
@@ -208,8 +236,13 @@ class _NewPostScreenState extends State<NewPostScreen> {
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   FilledButton(
-                    onPressed: _publish,
-                    child: const Text('Publish'),
+                    onPressed: _isPublishing ? null : _publish,
+                    child: _isPublishing
+                        ? const SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Publish'),
                   ),
                 ],
               ),
