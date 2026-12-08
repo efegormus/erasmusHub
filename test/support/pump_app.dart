@@ -15,6 +15,9 @@ import 'fake_backend.dart';
 import 'fake_post_repository.dart';
 import 'fake_university_repository.dart';
 
+import 'package:provider/provider.dart';
+import 'package:erasmus_hub/providers/session_provider.dart';
+
 /// Mounts the real provider/router tree without Firebase initialization or I/O.
 /// Owns the router (including a supplied one) and the default fake repository.
 /// Callers own/dispose any custom repository they supply.
@@ -29,8 +32,20 @@ Future<GoRouter> pumpApp(
   FirebaseServices? services,
   bool settle = true,
 }) async {
-  final appRouter = router ?? createAppRouter(initialLocation: path);
-  final ownedRepository = authRepository == null ? FakeAuthRepository() : null;
+  late GoRouter appRouter;
+  // Screen tests start authenticated on protected paths; guard tests pass an
+  // explicit signed-out fake. Public/auth screens retain signed-out defaults.
+  final ownedRepository = authRepository == null
+      ? FakeAuthRepository(
+          initialSession: publicAppPaths.contains(Uri.parse(path).path)
+              ? null
+              : const AuthSession(
+                  uid: 'test-user',
+                  email: 'student@mit.edu',
+                  emailVerified: true,
+                ),
+        )
+      : null;
   addTearDown(() async {
     // Dispose SessionProvider's subscription before closing its event stream.
     await tester.pumpWidget(const SizedBox.shrink());
@@ -49,7 +64,17 @@ Future<GoRouter> pumpApp(
           universityRepository ?? FakeUniversityRepository.withPlaceholders(),
       // Never let a test reach the fake Firestore client for posts either.
       postRepository: postRepository ?? FakePostRepository(placeholderPosts),
-      child: ErasmusHubApp(router: appRouter),
+      child: Builder(
+        builder: (context) {
+          appRouter =
+              router ??
+              createAppRouter(
+                initialLocation: path,
+                session: context.read<SessionProvider>(),
+              );
+          return ErasmusHubApp(router: appRouter);
+        },
+      ),
     ),
   );
   if (settle) await tester.pumpAndSettle();
