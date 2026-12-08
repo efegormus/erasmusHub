@@ -1,67 +1,63 @@
-# Profile and experience access
+# Firestore access and indexes
 
-Authenticated users can create, read, update and delete `users/{their UID}` and
-`users/{their UID}/experiences/{experience ID}`. Listing their own experiences is
-allowed. Sign-up does not need to wait for email verification to create a profile.
+| Path | Read | Create | Update | Delete |
+| --- | --- | --- | --- | --- |
+| `users/{uid}` and its `experiences/{id}` | Owner | Owner | Owner | Owner |
+| `universities/{id}` | Signed in | Signed in, validated fields | Denied | Denied |
+| `posts/{postId}` | Signed in | `authorId` equals caller UID | Denied | Post author |
+| `posts/{postId}/comments/{id}` | Signed in | `authorId` equals caller UID and parent exists | Denied | Post author, only with parent deletion in the same batch |
+| `reports/{id}` | Denied | `reporterId` equals caller UID | Denied | Denied |
 
-Anonymous access, another user's data, listing all users, other subcollections,
-and all posts/places access are denied. The catch-all false rule does
-not override the explicit owner allow: matching Firestore allow rules are ORed.
+Anonymous access, global users listing, places, unspecified collections and
+additional nested paths remain denied. Signup does not need email verification
+to create the owner's profile. A catch-all false rule does not override an
+explicit allow; matching Firestore allow rules are ORed.
 
-This is the requested minimal unblock for sign-up. It intentionally does not add
-field validation, cross-user matching queries, cascading deletion, or rules for
-other feature collections. Deleting a parent document does not delete its children.
+Universities accept only `name`, `name_lower`, `city`, `country`, and optional
+`imageUrl`. Name must contain 2–100 characters, `name_lower` must
+match `name.lower()`, city/country must be nonempty strings, and `imageUrl`, when
+present, must be a string. These preserve the validation already published in
+the Firebase console. This matches the university
+repository's normalization and immutable document creation flow.
 
-## Universities
+The post repository deletes comments and their parent post in one batch. The
+comment deletion rule checks the parent's current author and requires the parent
+to be absent after the batch. Standalone comment deletion is denied, including
+for the comment's author. Parent deletion alone does not cascade in Firestore;
+clients must use the repository cleanup flow. Large batches and concurrent new
+comments still require a server-side deletion design if those cases are needed.
 
-Signed-in users can read and list `universities/{id}` and create a new document
-with only `name`, `name_lower`, `city`, `country` and an optional `imageUrl`.
-`name_lower` must equal `name.lower()` (the app trims the name and collapses
-spaces before saving). Updates and deletes are denied, so an existing ID, which
-the app derives from the normalized name, cannot be overwritten. Anonymous
-access stays denied.
+Reports are client write-only; moderation reads require a trusted server/Admin
+SDK. No report payload schema beyond reporter ownership is imposed yet.
 
-## Regression checks
+## Indexes
 
-Requires Firebase CLI, Python 3 and Java 21+ (Android Studio's bundled JBR works).
-The test uses isolated Auth/Firestore emulators and a demo project; no real accounts
-or production documents are created. It refuses non-local hosts or a non-demo ID.
+`firebase.json` tracks both `firestore.rules` and `firestore.indexes.json`:
+
+- Universities: `country ASC`, `name_lower ASC` (country filter + prefix search).
+- Posts: `universityId ASC`, `createdAt DESC`.
+- Posts: `authorId ASC`, `createdAt DESC`.
+
+Default single-field indexing remains enabled. The current UI uses one post
+filter at a time; combining author and university filters would need a separate
+index. Emulators do not enforce composite indexes: verify cloud indexes are READY
+before relying on filtered production queries.
+
+## Validation and deployment
+
+Requires Firebase CLI, Python 3 and Java 21+ (Android Studio's JBR works).
+The suite uses isolated Auth/Firestore emulators and a demo project; it refuses
+non-local hosts or a non-demo ID. It creates no real accounts or production data.
 
 ```sh
 firebase emulators:exec --only auth,firestore --project demo-erasmushub-rules \
   'python3 scripts/test_firestore_rules.py'
-```
-
-The checks exercise owner create/read/update/delete, experience listing, unverified
-sign-up users, cross-account and anonymous denials, global users listing, and the
-closed collections/deeper paths. No npm packages are required.
-
-Deploy only these rules to the configured project:
-
-```sh
-firebase deploy --only firestore:rules --project erasmushub-group25-2026
-```
-
-## Index configuration
-
-`firebase.json` tracks both `firestore.rules` and `firestore.indexes.json`.
-`FirestoreProfileRepository` reads a user document by UID and the user's
-experiences without filters or ordering, so it needs no composite index.
-Home filters `universities` by `country` and orders by `name_lower` (optionally
-with a `name_lower` prefix range), which needs the composite index
-`country ASC, name_lower ASC`. Default automatic single-field indexing remains enabled.
-
-Add a composite index alongside any future query that requires it. Do not open
-posts, places, universities or cross-user profile access to work around an index
-error; those collections still need their own agreed access policy.
-
-The emulator regression suite also checks that a batch containing an allowed
-owner write and a forbidden cross-account write fails atomically. Emulators do
-not enforce production composite index requirements, so query/index compatibility
-must also be checked when adding real Firestore queries.
-
-To publish the tracked configuration after review:
-
-```sh
 firebase deploy --only firestore:rules,firestore:indexes --project erasmushub-group25-2026
 ```
+
+Checks cover profile ownership, anonymous/cross-user denial, atomic mixed-owner
+writes, university schema validation and immutability, post authorship/deletion,
+comments, atomic comment cleanup, write-only reports, and closed nested paths.
+
+Atomic rule lookup reference:
+https://firebase.google.com/docs/reference/rules/rules.firestore.html#existsAfter

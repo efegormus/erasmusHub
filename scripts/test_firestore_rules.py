@@ -42,18 +42,6 @@ def document(value):
     return {'fields': {'name': {'stringValue': value}}}
 
 
-def university(name, name_lower=None, **extra):
-    fields = {
-        'name': name,
-        'name_lower': name.lower() if name_lower is None else name_lower,
-        'city': 'Delft',
-        'country': 'Netherlands',
-        **extra,
-    }
-    return {'fields': {key: {'stringValue': value}
-                       for key, value in fields.items()}}
-
-
 class OwnerRulesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -114,9 +102,9 @@ class OwnerRulesTest(unittest.TestCase):
     def test_03_global_user_listing_and_other_collections_stay_closed(self):
         uid, token = self.accounts[0]
         for caller in (token, None):
-            for collection in ('users', 'posts', 'places'):
+            for collection in ('users', 'places', 'reports'):
                 self.assert_status(403, 'GET', collection, caller)
-            for path in ('posts/post1', 'places/place1',
+            for path in ('places/place1',
                          f'users/{uid}/private/secret',
                          f'users/{uid}/experiences/erasmus/notes/note1'):
                 for method in ('GET', 'PATCH', 'DELETE'):
@@ -138,31 +126,108 @@ class OwnerRulesTest(unittest.TestCase):
         profile = self.assert_status(200, 'GET', f'users/{alice}', token)
         self.assertEqual(profile['fields']['name']['stringValue'], 'existing')
 
-    def test_05_signed_in_users_read_and_add_universities_only(self):
-        _, token = self.accounts[0]
-        _, other_token = self.accounts[1]
-        self.assert_status(403, 'GET', 'universities', None)
-        self.assert_status(403, 'PATCH', 'universities/anon', None,
-                           university('Anon University'))
-        self.assert_status(200, 'PATCH', 'universities/tu-delft', token,
-                           university('TU Delft'))
-        self.assert_status(200, 'GET', 'universities', token)
-        self.assert_status(200, 'GET', 'universities/tu-delft', other_token)
-        # An existing university can be neither overwritten nor deleted.
-        for caller in (token, other_token):
-            self.assert_status(403, 'PATCH', 'universities/tu-delft', caller,
-                               university('TU Delft', city='Elsewhere'))
-            self.assert_status(403, 'DELETE', 'universities/tu-delft', caller)
-        invalid = {
-            'wrong name_lower': university('KU Leuven', name_lower='other'),
-            'unknown field': university('KU Leuven', rating='5'),
-            'too short': university('K'),
-            'missing fields': document('KU Leuven'),
-        }
-        for label, body in invalid.items():
-            with self.subTest(label=label):
-                self.assert_status(403, 'PATCH', 'universities/ku-leuven',
-                                   token, body)
+    @staticmethod
+    def fields(**values):
+        return {'fields': {key: ({'stringValue': value} if isinstance(value, str)
+                                else {'integerValue': str(value)})
+                           for key, value in values.items()}}
+
+    def test_05_universities_validate_create_and_are_immutable(self):
+        _, alice = self.accounts[0]
+        _, bob = self.accounts[1]
+        valid = dict(name='TU Delft', name_lower='tu delft', city='Delft', country='Netherlands')
+        path = 'universities/tu-delft'
+        self.assert_status(403, 'PATCH', path, None, self.fields(**valid))
+        self.assert_status(200, 'PATCH', path, alice, self.fields(**valid))
+        for token in (alice, bob):
+            self.assert_status(200, 'GET', path, token)
+            self.assert_status(200, 'GET', 'universities', token)
+            self.assert_status(403, 'PATCH', path, token, self.fields(**valid))
+            self.assert_status(403, 'DELETE', path, token)
+        for target in (path, 'universities'):
+            self.assert_status(403, 'GET', target)
+        self.assert_status(200, 'PATCH', 'universities/with-image', alice,
+                           self.fields(**valid, imageUrl='https://example.test/image.png'))
+        invalid = [dict(valid, name='T', name_lower='t'), dict(valid, name=42),
+                   dict(valid, name_lower='WRONG'), dict(valid, city=42),
+                   dict(valid, country=42), dict(valid, admin='yes'),
+                   dict(valid, city=''), dict(valid, country=''),
+                   dict(valid, name='a' * 101, name_lower='a' * 101),
+                   dict(valid, imageUrl=42)]
+        for key in ('name', 'name_lower', 'city', 'country'):
+            invalid.append({k: v for k, v in valid.items() if k != key})
+        for index, values in enumerate(invalid):
+            with self.subTest(values=values):
+                self.assert_status(403, 'PATCH', f'universities/invalid-{index}',
+                                   alice, self.fields(**values))
+
+    def test_06_posts_require_own_author_and_only_owner_can_delete(self):
+        uid, alice = self.accounts[0]
+        _, bob = self.accounts[1]
+        path = 'posts/ownership'
+        own = self.fields(authorId=uid, title='Experience')
+        for token in (bob, None):
+            self.assert_status(403, 'PATCH', path, token, own)
+        for index, invalid in enumerate((self.fields(title='Missing author'), self.fields(authorId=123))):
+            self.assert_status(403, 'PATCH', f'posts/invalid-{index}', alice, invalid)
+        self.assert_status(200, 'PATCH', path, alice, own)
+        for token in (alice, bob):
+            self.assert_status(200, 'GET', path, token)
+            self.assert_status(200, 'GET', 'posts', token)
+            self.assert_status(403, 'PATCH', path, token, own)
+        self.assert_status(403, 'GET', path)
+        self.assert_status(403, 'GET', 'posts')
+        self.assert_status(403, 'DELETE', path, bob)
+        self.assert_status(403, 'DELETE', path)
+        self.assert_status(200, 'DELETE', path, alice)
+
+    def test_07_comments_and_atomic_post_deletion(self):
+        alice_uid, alice = self.accounts[0]
+        bob_uid, bob = self.accounts[1]
+        post = 'posts/commented'
+        comment = f'{post}/comments/bob-comment'
+        self.assert_status(200, 'PATCH', post, alice, self.fields(authorId=alice_uid))
+        own_comment = self.fields(authorId=bob_uid, text='Thanks')
+        for token in (alice, None):
+            self.assert_status(403, 'PATCH', comment, token, own_comment)
+        self.assert_status(403, 'PATCH', f'{post}/comments/missing-author', bob,
+                           self.fields(text='Missing author'))
+        self.assert_status(403, 'PATCH', 'posts/missing/comments/orphan', bob, own_comment)
+        self.assert_status(200, 'PATCH', comment, bob, own_comment)
+        for token in (alice, bob):
+            self.assert_status(200, 'GET', comment, token)
+            self.assert_status(200, 'GET', f'{post}/comments', token)
+            self.assert_status(403, 'PATCH', comment, token, own_comment)
+            self.assert_status(403, 'DELETE', comment, token)
+        self.assert_status(403, 'GET', comment)
+        self.assert_status(403, 'GET', f'{post}/comments')
+        # A non-owner cannot delete the parent + comments, either.
+        writes = [{'delete': f'projects/{PROJECT}/databases/(default)/documents/{path}'}
+                  for path in (comment, post)]
+        for token, expected in ((bob, 403), (None, 403), (alice, 200)):
+            status, _ = request('POST', f'{BASE}:commit', {'writes': writes}, token)
+            self.assertEqual(status, expected)
+        self.assert_status(404, 'GET', post, alice)
+        self.assert_status(404, 'GET', comment, alice)
+
+    def test_08_reports_are_create_only_and_cannot_impersonate(self):
+        uid, alice = self.accounts[0]
+        _, bob = self.accounts[1]
+        path = 'reports/report1'
+        body = self.fields(reporterId=uid, postId='post1', reason='spam')
+        self.assert_status(403, 'PATCH', path, None, body)
+        self.assert_status(403, 'PATCH', path, bob, body)
+        self.assert_status(403, 'PATCH', 'reports/missing-author', alice, self.fields(reason='spam'))
+        self.assert_status(200, 'PATCH', path, alice, body)
+        for token in (alice, bob, None):
+            for target in (path, 'reports'):
+                self.assert_status(403, 'GET', target, token)
+            self.assert_status(403, 'PATCH', path, token, body)
+            self.assert_status(403, 'DELETE', path, token)
+        for path in ('reports/report1/private/data', 'posts/commented/private/data',
+                     'universities/tu-delft/private/data'):
+            self.assert_status(403, 'PATCH', path, alice, self.fields(reporterId=uid, authorId=uid))
+
 
 
 if __name__ == '__main__':

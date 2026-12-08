@@ -12,8 +12,9 @@ Configured project: `erasmushub-group25-2026` (ErasmusHub).
   (Frankfurt), free tier enabled. No billing account was linked.
 - `firestore.rules` allows authenticated users to read/write only their own
   `users/{uid}` document and `users/{uid}/experiences/{id}` documents.
-  Other users, anonymous clients, other collections and deeper subcollections
-  remain denied. Email verification is not required, so sign-up can save a profile.
+  Universities, posts, comments and reports have their own policies documented
+  in `firestore-rules.md`. Anonymous access remains denied. Email verification is
+  not required, so sign-up can save a profile.
 - This setup branch adds configuration/dependencies; runtime initialization is
   implemented in `feat/efe-bootstrap-providers`.
 

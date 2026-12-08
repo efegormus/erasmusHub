@@ -9,14 +9,10 @@ service cloud.firestore {
       }
     }
 
-    // Any signed-in user can read universities and add a new one. Documents
-    // are never changed or deleted from the app, so an existing ID (the
-    // normalized name) cannot be overwritten.
     match /universities/{id} {
       allow read: if request.auth != null;
       allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(
-          ['name', 'name_lower', 'city', 'country', 'imageUrl'])
+        && request.resource.data.keys().hasOnly(['name', 'name_lower', 'city', 'country', 'imageUrl'])
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 2
         && request.resource.data.name.size() <= 100
@@ -30,7 +26,35 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Other collections and deeper subcollections stay closed.
+    match /posts/{postId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.authorId == request.auth.uid;
+      allow update: if false;
+      allow delete: if request.auth != null
+        && resource.data.authorId == request.auth.uid;
+
+      match /comments/{commentId} {
+        allow read: if request.auth != null;
+        allow create: if request.auth != null
+          && request.resource.data.authorId == request.auth.uid
+          && exists(/databases/$(database)/documents/posts/$(postId));
+        allow update: if false;
+        // deletePost removes comments and their parent in the same batch.
+        // The post owner may clean up comments only as part of that deletion.
+        allow delete: if request.auth != null
+          && get(/databases/$(database)/documents/posts/$(postId)).data.authorId == request.auth.uid
+          && !existsAfter(/databases/$(database)/documents/posts/$(postId));
+      }
+    }
+
+    match /reports/{reportId} {
+      allow create: if request.auth != null
+        && request.resource.data.reporterId == request.auth.uid;
+      allow read, update, delete: if false;
+    }
+
+    // Unspecified collections and deeper subcollections stay closed.
     match /{document=**} {
       allow read, write: if false;
     }
