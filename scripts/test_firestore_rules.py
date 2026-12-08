@@ -42,6 +42,18 @@ def document(value):
     return {'fields': {'name': {'stringValue': value}}}
 
 
+def university(name, name_lower=None, **extra):
+    fields = {
+        'name': name,
+        'name_lower': name.lower() if name_lower is None else name_lower,
+        'city': 'Delft',
+        'country': 'Netherlands',
+        **extra,
+    }
+    return {'fields': {key: {'stringValue': value}
+                       for key, value in fields.items()}}
+
+
 class OwnerRulesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -102,9 +114,9 @@ class OwnerRulesTest(unittest.TestCase):
     def test_03_global_user_listing_and_other_collections_stay_closed(self):
         uid, token = self.accounts[0]
         for caller in (token, None):
-            for collection in ('users', 'posts', 'places', 'universities'):
+            for collection in ('users', 'posts', 'places'):
                 self.assert_status(403, 'GET', collection, caller)
-            for path in ('posts/post1', 'places/place1', 'universities/university1',
+            for path in ('posts/post1', 'places/place1',
                          f'users/{uid}/private/secret',
                          f'users/{uid}/experiences/erasmus/notes/note1'):
                 for method in ('GET', 'PATCH', 'DELETE'):
@@ -125,6 +137,32 @@ class OwnerRulesTest(unittest.TestCase):
         self.assertEqual(status, 403)
         profile = self.assert_status(200, 'GET', f'users/{alice}', token)
         self.assertEqual(profile['fields']['name']['stringValue'], 'existing')
+
+    def test_05_signed_in_users_read_and_add_universities_only(self):
+        _, token = self.accounts[0]
+        _, other_token = self.accounts[1]
+        self.assert_status(403, 'GET', 'universities', None)
+        self.assert_status(403, 'PATCH', 'universities/anon', None,
+                           university('Anon University'))
+        self.assert_status(200, 'PATCH', 'universities/tu-delft', token,
+                           university('TU Delft'))
+        self.assert_status(200, 'GET', 'universities', token)
+        self.assert_status(200, 'GET', 'universities/tu-delft', other_token)
+        # An existing university can be neither overwritten nor deleted.
+        for caller in (token, other_token):
+            self.assert_status(403, 'PATCH', 'universities/tu-delft', caller,
+                               university('TU Delft', city='Elsewhere'))
+            self.assert_status(403, 'DELETE', 'universities/tu-delft', caller)
+        invalid = {
+            'wrong name_lower': university('KU Leuven', name_lower='other'),
+            'unknown field': university('KU Leuven', rating='5'),
+            'too short': university('K'),
+            'missing fields': document('KU Leuven'),
+        }
+        for label, body in invalid.items():
+            with self.subTest(label=label):
+                self.assert_status(403, 'PATCH', 'universities/ku-leuven',
+                                   token, body)
 
 
 if __name__ == '__main__':

@@ -1,5 +1,6 @@
 import '../../models/post.dart';
 import '../../models/university.dart';
+import '../../features/home/university_ratings.dart';
 import 'posts_data.dart';
 
 /// Placeholder data owned by Mehmet (Home, University detail, Add university).
@@ -85,68 +86,12 @@ const List<String> kUniversityCountries = [
   'Switzerland',
 ];
 
-University? universityById(String id) {
-  for (final university in placeholderUniversities) {
-    if (university.id == id) return university;
-  }
-  return null;
-}
-
-/// True if a university with the same name (ignoring case/spaces) exists.
-bool universityNameExists(String name) {
-  final normalized = _normalize(name);
-  return placeholderUniversities.any((u) => _normalize(u.name) == normalized);
-}
-
-/// Adds a new university and returns it. The ID is a unique slug of the name.
-University addPlaceholderUniversity({
-  required String name,
-  required String city,
-  required String country,
-}) {
-  final base = _normalize(name)
-      .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
-      .replaceAll(RegExp(r'^-+|-+$'), '');
-  final slug = base.isEmpty ? 'university' : base;
-  var id = slug;
-  var suffix = 2;
-  while (universityById(id) != null) {
-    id = '$slug-${suffix++}';
-  }
-  final university = University(
-    id: id,
-    name: name.trim(),
-    city: city.trim(),
-    country: country,
-  );
-  placeholderUniversities.add(university);
-  return university;
-}
-
 /// Posts about one university, newest first (same order as placeholderPosts).
+/// Still used by the Home card and "Top rated" sort until post counts and
+/// averages are stored with each university.
 List<Post> postsForUniversity(String universityId) =>
     placeholderPosts.where((p) => p.universityId == universityId).toList();
 
-/// Average 1–5 rating of one category, or null when nobody rated it.
-double? categoryAverage(String universityId, RatingCategory category) {
-  final values = postsForUniversity(universityId)
-      .map((p) => p.ratingFor(category))
-      .where((v) => v > 0)
-      .toList();
-  if (values.isEmpty) return null;
-  return values.reduce((a, b) => a + b) / values.length;
-}
-
-/// Overall average over all rated categories, or null without ratings.
-double? overallAverage(String universityId) {
-  final values = [
-    for (final post in postsForUniversity(universityId))
-      for (final category in RatingCategory.values)
-        if (post.ratingFor(category) > 0) post.ratingFor(category),
-  ];
-  if (values.isEmpty) return null;
-  return values.reduce((a, b) => a + b) / values.length;
-}
-
-String _normalize(String value) =>
-    value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+/// Overall average rating of one university's placeholder posts.
+double? overallAverage(String universityId) =>
+    overallAverageOf(postsForUniversity(universityId));
