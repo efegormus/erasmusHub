@@ -1,42 +1,67 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
-import '../../core/data/university_data.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/post.dart';
 import '../../models/university.dart';
+import '../../providers/university_detail_provider.dart';
+import '../../services/repositories/post_repository.dart';
+import '../../services/repositories/university_repository.dart';
 import '../../shared/widgets/app_card.dart';
-import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/empty_view.dart';
+import '../../shared/widgets/error_view.dart';
+import '../../shared/widgets/loading_view.dart';
 import '../../shared/widgets/star_rating.dart';
 import 'widgets/rating_bar_row.dart';
 import 'widgets/university_image.dart';
 
 /// University detail (screen 07): banner, average ratings per category,
 /// posts about the university and a "Write post" action.
-class UniversityDetailScreen extends StatefulWidget {
+/// The university comes from UniversityRepository and its posts from
+/// PostRepository, both through a UniversityDetailProvider owned by this page.
+class UniversityDetailScreen extends StatelessWidget {
   const UniversityDetailScreen({super.key, required this.universityId});
 
   final String universityId;
 
   @override
-  State<UniversityDetailScreen> createState() => _UniversityDetailScreenState();
+  Widget build(BuildContext context) =>
+      ChangeNotifierProvider<UniversityDetailProvider>(
+        create: (context) => UniversityDetailProvider(
+          universityId,
+          context.read<UniversityRepository>(),
+          context.read<PostRepository>(),
+        ),
+        child: _UniversityDetailView(universityId: universityId),
+      );
 }
 
-class _UniversityDetailScreenState extends State<UniversityDetailScreen> {
+class _UniversityDetailView extends StatefulWidget {
+  const _UniversityDetailView({required this.universityId});
+
+  final String universityId;
+
+  @override
+  State<_UniversityDetailView> createState() => _UniversityDetailViewState();
+}
+
+class _UniversityDetailViewState extends State<_UniversityDetailView> {
   bool _showPlaces = false;
 
   Future<void> _openPost(String postId) async {
+    final detail = context.read<UniversityDetailProvider>();
     await context.push(AppRoutes.post(postId));
     // Comment counts may have changed on the post page.
-    if (mounted) setState(() {});
+    if (mounted) detail.reloadPosts();
   }
 
   Future<void> _writePost() async {
+    final detail = context.read<UniversityDetailProvider>();
     await context.push(AppRoutes.newPost(widget.universityId));
-    // A published post is inserted into placeholderPosts.
-    if (mounted) setState(() {});
+    if (mounted) detail.reloadPosts();
   }
 
   void _back() {
@@ -47,30 +72,41 @@ class _UniversityDetailScreenState extends State<UniversityDetailScreen> {
     }
   }
 
+  Scaffold _message(Widget body) => Scaffold(
+    appBar: AppBar(
+      leading: BackButton(onPressed: _back),
+      title: const Text('University detail'),
+    ),
+    body: SafeArea(child: body),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final university = universityById(widget.universityId);
-    if (university == null) {
-      return Scaffold(
-        appBar: AppBar(
-          leading: BackButton(onPressed: _back),
-          title: const Text('University detail'),
-        ),
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              child: EmptyState(
-                icon: Icons.account_balance_outlined,
-                message: 'This university is not available.',
-                actionLabel: 'Back to Home',
-                onAction: () => context.go(AppRoutes.home),
-              ),
-            ),
-          ),
+    final detail = context.watch<UniversityDetailProvider>();
+    if (detail.isLoading) {
+      return _message(const LoadingView(message: 'Loading university…'));
+    }
+    if (detail.error != null) {
+      return _message(
+        ErrorView(
+          title: 'Could not load this university',
+          message: 'Check your connection and try again.',
+          onRetry: detail.load,
         ),
       );
     }
-    final posts = postsForUniversity(university.id);
+    final university = detail.university;
+    if (university == null) {
+      return _message(
+        EmptyView(
+          icon: Icons.account_balance_outlined,
+          message: 'This university is not available.',
+          actionLabel: 'Back to Home',
+          onAction: () => context.go(AppRoutes.home),
+        ),
+      );
+    }
+    final posts = detail.posts;
     return Scaffold(
       appBar: AppBar(
         leading: BackButton(onPressed: _back),
@@ -96,7 +132,7 @@ class _UniversityDetailScreenState extends State<UniversityDetailScreen> {
                 AppSpacing.xxl * 2,
               ),
               children: [
-                _Header(university: university),
+                _Header(university: university, detail: detail),
                 const SizedBox(height: AppSpacing.md),
                 Wrap(
                   spacing: AppSpacing.sm,
@@ -115,7 +151,7 @@ class _UniversityDetailScreenState extends State<UniversityDetailScreen> {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 if (_showPlaces)
-                  EmptyState(
+                  EmptyView(
                     icon: Icons.place_outlined,
                     message:
                         'Cafés, food and sights in ${university.city} '
@@ -123,8 +159,16 @@ class _UniversityDetailScreenState extends State<UniversityDetailScreen> {
                     actionLabel: 'Open Places',
                     onAction: () => context.go(AppRoutes.places),
                   )
+                else if (detail.postsLoading)
+                  const LoadingView(message: 'Loading posts…')
+                else if (detail.postsError != null)
+                  ErrorView(
+                    title: 'Could not load posts',
+                    message: 'Check your connection and try again.',
+                    onRetry: detail.reloadPosts,
+                  )
                 else if (posts.isEmpty)
-                  const EmptyState(
+                  const EmptyView(
                     icon: Icons.edit_note,
                     message:
                         'No posts yet. Be the first to share your '
@@ -185,14 +229,15 @@ class _PostSummaryCard extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.university});
+  const _Header({required this.university, required this.detail});
 
   final University university;
+  final UniversityDetailProvider detail;
 
   @override
   Widget build(BuildContext context) {
-    final average = overallAverage(university.id);
-    final postCount = postsForUniversity(university.id).length;
+    final average = detail.overallAverage;
+    final postCount = detail.posts.length;
     final secondary = Theme.of(context).textTheme.bodyMedium
         ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
     return Column(
@@ -227,7 +272,7 @@ class _Header extends StatelessWidget {
         for (final category in RatingCategory.values)
           RatingBarRow(
             label: category.label,
-            average: categoryAverage(university.id, category),
+            average: detail.categoryAverage(category),
           ),
       ],
     );

@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/data/university_data.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/validators.dart';
+import '../../models/university.dart';
+import '../../providers/university_provider.dart';
+import '../../services/repositories/university_repository.dart';
 import '../../shared/widgets/app_button.dart';
+import '../../shared/widgets/app_snack_bar.dart';
 import '../../shared/widgets/app_text_field.dart';
-import '../posts/widgets/confirmation_dialog.dart';
 import '../posts/widgets/form_widgets.dart';
 
 /// Add university (screen 15): name, country and city of a missing university.
-/// Reached from Home and from Sign-up step 2.
+/// Reached from Home and from Sign-up step 2. Saves to Firestore through
+/// UniversityProvider; a name that already exists is shown on the field.
 class AddUniversityScreen extends StatefulWidget {
   const AddUniversityScreen({super.key});
 
@@ -25,8 +30,12 @@ class _AddUniversityScreenState extends State<AddUniversityScreen> {
   final _city = TextEditingController();
   String? _country;
 
-  /// Blocks a second submit while the confirmation dialog is open.
+  /// Blocks a second submit while saving.
   bool _saving = false;
+
+  /// Normalized name Firestore reported as taken, shown as a field error
+  /// until the user changes the name.
+  String? _takenName;
 
   /// After the first submit, errors update while the user edits.
   AutovalidateMode _autovalidate = AutovalidateMode.disabled;
@@ -42,7 +51,7 @@ class _AddUniversityScreenState extends State<AddUniversityScreen> {
     final error =
         Validators.required(value) ?? Validators.minLength(2)(value?.trim());
     if (error != null) return error;
-    return universityNameExists(value!)
+    return University.normalizeName(value!) == _takenName
         ? 'This university is already in the list.'
         : null;
   }
@@ -56,26 +65,49 @@ class _AddUniversityScreenState extends State<AddUniversityScreen> {
       setState(() => _autovalidate = AutovalidateMode.onUserInteraction);
       return;
     }
-    // Stop live validation, otherwise the saved name shows as a duplicate.
-    setState(() {
-      _saving = true;
-      _autovalidate = AutovalidateMode.disabled;
-    });
-    final university = addPlaceholderUniversity(
-      name: _name.text,
-      city: _city.text,
-      country: _country!,
-    );
-    await showConfirmationDialog(
-      context,
-      title: 'University added',
-      message: '${university.name} is now in the list and can be searched.',
-    );
-    if (!mounted) return;
-    if (context.canPop()) {
-      context.pop(university);
-    } else {
-      context.go(AppRoutes.home);
+    setState(() => _saving = true);
+    final name = _name.text;
+    try {
+      final id = await context.read<UniversityProvider>().addUniversity(
+        name: name,
+        city: _city.text,
+        country: _country!,
+      );
+      if (!mounted) return;
+      // The SnackBar lives in the app-wide messenger, so it stays visible
+      // on the screen we return to.
+      showAppSnackBar(
+        context,
+        message:
+            '${name.trim().replaceAll(RegExp(r'\s+'), ' ')} is now in the list '
+            'and can be searched.',
+      );
+      if (context.canPop()) {
+        context.pop(id);
+      } else {
+        context.go(AppRoutes.home);
+      }
+    } on DuplicateUniversityException {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _takenName = University.normalizeName(name);
+        _autovalidate = AutovalidateMode.onUserInteraction;
+      });
+      _formKey.currentState!.validate();
+      showAppSnackBar(
+        context,
+        message: 'This university is already in the list.',
+        isError: true,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showAppSnackBar(
+        context,
+        message: 'Could not add the university. Please try again.',
+        isError: true,
+      );
     }
   }
 
@@ -150,7 +182,11 @@ class _AddUniversityScreenState extends State<AddUniversityScreen> {
                     onFieldSubmitted: (_) => _submit(),
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  AppButton(label: 'Add university', onPressed: _submit),
+                  AppButton(
+                    label: 'Add university',
+                    isLoading: _saving,
+                    onPressed: _saving ? null : _submit,
+                  ),
                 ],
               ),
             ),

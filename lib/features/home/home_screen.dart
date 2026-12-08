@@ -1,16 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/data/university_data.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/university.dart';
-import '../../shared/widgets/empty_state.dart';
+import '../../providers/university_provider.dart';
+import '../../shared/widgets/empty_view.dart';
+import '../../shared/widgets/error_view.dart';
+import '../../shared/widgets/loading_view.dart';
 import 'widgets/dropdown_filter_chip.dart';
 import 'widgets/university_card.dart';
 
 /// Home (screen 06): search and filter the forum-style university list.
+/// The list comes from UniversityProvider (Firestore universities collection).
+/// Search text and country run as Firestore queries; the city filter and
+/// "Top rated" sort only rearrange the loaded list.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -19,10 +26,18 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final _search = TextEditingController();
-  String? _country;
+  late final TextEditingController _search;
   String? _city;
   bool _topRated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // The provider outlives this screen, so start from its current search.
+    _search = TextEditingController(
+      text: context.read<UniversityProvider>().query,
+    );
+  }
 
   @override
   void dispose() {
@@ -30,25 +45,16 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  List<String> get _countries =>
-      placeholderUniversities.map((u) => u.country).toSet().toList()..sort();
+  /// Already filtered by search text and country in Firestore.
+  List<University> get _loaded =>
+      context.read<UniversityProvider>().universities;
 
   List<String> get _cities =>
-      placeholderUniversities
-          .where((u) => _country == null || u.country == _country)
-          .map((u) => u.city)
-          .toSet()
-          .toList()
-        ..sort();
+      _loaded.map((u) => u.city).toSet().toList()..sort();
 
   List<University> get _results {
-    final results = placeholderUniversities
-        .where(
-          (u) =>
-              u.matches(_search.text) &&
-              (_country == null || u.country == _country) &&
-              (_city == null || u.city == _city),
-        )
+    final results = _loaded
+        .where((u) => _city == null || u.city == _city)
         .toList();
     if (_topRated) {
       // Universities without reviews go to the end.
@@ -58,10 +64,21 @@ class _HomeScreenState extends State<HomeScreen> {
     return results;
   }
 
-  void _selectCountry(String? country) => setState(() {
-    _country = country;
-    if (_city != null && !_cities.contains(_city)) _city = null;
-  });
+  void _selectCountry(String? country) {
+    // Cities of the old country no longer apply.
+    setState(() => _city = null);
+    context.read<UniversityProvider>().setCountry(country);
+  }
+
+  void _setQuery(String text) {
+    setState(() {});
+    context.read<UniversityProvider>().setQuery(text);
+  }
+
+  void _clearQuery() {
+    _search.clear();
+    _setQuery('');
+  }
 
   Future<void> _openUniversity(String id) async {
     // Drop search focus so the keyboard does not reopen on return.
@@ -79,6 +96,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final universities = context.watch<UniversityProvider>();
     final results = _results;
     final query = _search.text.trim();
     return Scaffold(
@@ -95,10 +113,28 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               sliver: SliverToBoxAdapter(child: _buildHeader()),
             ),
-            if (results.isEmpty)
+            // A new search keeps the previous list on screen with a thin bar,
+            // so the list does not flash on every key press.
+            if (universities.isLoading && universities.universities.isNotEmpty)
+              const SliverToBoxAdapter(child: LinearProgressIndicator()),
+            if (universities.isLoading && universities.universities.isEmpty)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: LoadingView(message: 'Loading universities…'),
+              )
+            else if (universities.error != null)
               SliverFillRemaining(
                 hasScrollBody: false,
-                child: EmptyState(
+                child: ErrorView(
+                  title: 'Could not load universities',
+                  message: 'Check your connection and try again.',
+                  onRetry: universities.retry,
+                ),
+              )
+            else if (results.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: EmptyView(
                   icon: Icons.search_off,
                   title: query.isEmpty
                       ? 'No universities found'
@@ -146,16 +182,16 @@ class _HomeScreenState extends State<HomeScreen> {
       TextField(
         controller: _search,
         textInputAction: TextInputAction.search,
-        onChanged: (_) => setState(() {}),
+        onChanged: _setQuery,
         decoration: InputDecoration(
-          hintText: 'Search country, city, university',
+          hintText: 'Search university name',
           prefixIcon: const Icon(Icons.search),
           suffixIcon: _search.text.isEmpty
               ? null
               : IconButton(
                   tooltip: 'Clear search',
                   icon: const Icon(Icons.close),
-                  onPressed: () => setState(_search.clear),
+                  onPressed: _clearQuery,
                 ),
           filled: true,
           fillColor: Theme.of(context).colorScheme.surface,
@@ -176,8 +212,8 @@ class _HomeScreenState extends State<HomeScreen> {
           DropdownFilterChip(
             label: 'Country',
             allLabel: 'All countries',
-            value: _country,
-            options: _countries,
+            value: context.watch<UniversityProvider>().country,
+            options: kUniversityCountries,
             onChanged: _selectCountry,
           ),
           DropdownFilterChip(
