@@ -8,10 +8,9 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/validators.dart';
 import '../../models/exchange_experience.dart';
-import '../../models/user_profile.dart';
 import '../../providers/profile_provider.dart';
+import '../../services/repositories/auth_repository.dart';
 import '../auth/auth_error_messages.dart';
-import 'profile_store.dart';
 import '../posts/add_exchange_screen.dart';
 import 'widgets/experience_card.dart';
 
@@ -33,6 +32,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _phone;
   late ExchangeStatus _status;
   bool _saving = false;
+  bool _deleting = false;
 
   @override
   void initState() {
@@ -67,10 +67,33 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         : 'Enter a valid phone number.';
   }
 
-  void _removeExperience(ExchangeExperience experience) {
-    final index = profileStore.value.experiences.indexOf(experience);
-    profileStore.removeExperience(experience.id);
-    ScaffoldMessenger.of(context)
+  /// Adds or updates an experience in Firestore and reports a failure.
+  Future<bool> _saveExperience(ExchangeExperience experience) async {
+    final provider = context.read<ProfileProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await provider.saveExperience(experience);
+      return true;
+    } catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(authErrorMessage(error))));
+      return false;
+    }
+  }
+
+  Future<void> _removeExperience(ExchangeExperience experience) async {
+    final provider = context.read<ProfileProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await provider.deleteExperience(experience.id);
+    } catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(authErrorMessage(error))));
+      return;
+    }
+    messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
@@ -79,7 +102,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           content: Text('${experience.hostUniversity} removed'),
           action: SnackBarAction(
             label: 'Undo',
-            onPressed: () => profileStore.restoreExperience(index, experience),
+            onPressed: () => _saveExperience(experience),
           ),
         ),
       );
@@ -91,19 +114,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       extra: existing,
     );
     if (!mounted || result == null) return;
-    final experience = result.experience.copyWith(status: result.status);
-    if (existing == null) {
-      profileStore.addExperience(experience);
-    } else {
-      profileStore.update(
-        profileStore.value.copyWith(
-          experiences: [
-            for (final item in profileStore.value.experiences)
-              if (item.id == existing.id) experience else item,
-          ],
-        ),
-      );
-    }
+    await _saveExperience(result.experience.copyWith(status: result.status));
   }
 
   Future<void> _save() async {
@@ -166,34 +177,47 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _deleteAccount() async {
-    final confirmed = await showDialog<bool>(
+    final password = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete your account?'),
-        content: const Text(
-          'Your profile and personal data will be removed permanently. '
-          'This cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+      builder: (context) => const _DeleteAccountDialog(),
     );
-    if (confirmed == true && mounted) {
-      context.go(AppRoutes.login);
+    if (password == null || !mounted) return;
+    final auth = context.read<AuthRepository>();
+    final profiles = context.read<ProfileProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final uid = profiles.profile?.id;
+    if (uid == null) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Your profile is not loaded yet. Please try again.'),
+          ),
+        );
+      return;
     }
+    setState(() => _deleting = true);
+    try {
+      // Data first, while the user is still signed in; the Auth account last.
+      await auth.reauthenticate(password);
+      await profiles.deleteProfile(uid);
+      await auth.deleteAccount();
+    } catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(authErrorMessage(error))));
+      if (mounted) setState(() => _deleting = false);
+      return;
+    }
+    router.go(AppRoutes.login);
   }
 
   @override
   Widget build(BuildContext context) {
+    final experiences =
+        context.watch<ProfileProvider>().profile?.experiences ??
+        const <ExchangeExperience>[];
     return Scaffold(
       appBar: AppBar(title: const Text('Edit profile')),
       body: SafeArea(
@@ -252,34 +276,29 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       style: AppTextStyles.title,
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    ValueListenableBuilder<UserProfile>(
-                      valueListenable: profileStore,
-                      builder: (context, profile, _) {
-                        if (profile.experiences.isEmpty) {
-                          return Text(
-                            'No experiences yet.',
-                            style: AppTextStyles.body.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                          );
-                        }
-                        return Column(
-                          children: [
-                            for (final experience in profile.experiences)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  bottom: AppSpacing.sm,
-                                ),
-                                child: ExperienceCard(
-                                  experience: experience,
-                                  onEdit: () => _openExchange(experience),
-                                  onDelete: () => _removeExperience(experience),
-                                ),
+                    if (experiences.isEmpty)
+                      Text(
+                        'No experiences yet.',
+                        style: AppTextStyles.body.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      )
+                    else
+                      Column(
+                        children: [
+                          for (final experience in experiences)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpacing.sm,
                               ),
-                          ],
-                        );
-                      },
-                    ),
+                              child: ExperienceCard(
+                                experience: experience,
+                                onEdit: () => _openExchange(experience),
+                                onDelete: () => _removeExperience(experience),
+                              ),
+                            ),
+                        ],
+                      ),
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
@@ -331,7 +350,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     TextButton(
-                      onPressed: _deleteAccount,
+                      onPressed: _deleting ? null : _deleteAccount,
                       style: TextButton.styleFrom(
                         foregroundColor: AppColors.error,
                       ),
@@ -344,6 +363,63 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Asks for the password again: Firebase needs a recent sign-in to delete.
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final _password = TextEditingController();
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Delete your account?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Your profile and personal data will be removed permanently. '
+            'This cannot be undone.',
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _password,
+            obscureText: true,
+            decoration: const InputDecoration(
+              labelText: 'Confirm with your password',
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: _password.text.isEmpty
+              ? null
+              : () => Navigator.of(context).pop(_password.text),
+          style: TextButton.styleFrom(foregroundColor: AppColors.error),
+          child: const Text('Delete'),
+        ),
+      ],
     );
   }
 }

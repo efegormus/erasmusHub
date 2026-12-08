@@ -13,6 +13,21 @@ class TestUser extends Fake implements User {
   bool get emailVerified => true;
   bool verificationSent = false;
   bool reloaded = false;
+  bool reauthenticated = false;
+  bool deleted = false;
+  @override
+  Future<UserCredential> reauthenticateWithCredential(
+    AuthCredential credential,
+  ) async {
+    reauthenticated = true;
+    return TestCredential();
+  }
+
+  @override
+  Future<void> delete() async {
+    deleted = true;
+  }
+
   @override
   Future<void> sendEmailVerification([
     ActionCodeSettings? actionCodeSettings,
@@ -128,4 +143,18 @@ void main() {
       await auth.events.close();
     },
   );
+
+  test('Account deletion reauthenticates, then deletes the user', () async {
+    final user = TestUser();
+    final repository = FirebaseAuthRepository(TestAuth()..currentUser = user);
+    await repository.reauthenticate('secret-123');
+    await repository.deleteAccount();
+    expect(user.reauthenticated, isTrue);
+    expect(user.deleted, isTrue);
+  });
+
+  test('Account deletion without a signed-in user fails clearly', () {
+    final repository = FirebaseAuthRepository(TestAuth());
+    expect(() => repository.deleteAccount(), throwsStateError);
+  });
 }

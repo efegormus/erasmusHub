@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:erasmus_hub/core/data/profile_data.dart';
 import 'package:erasmus_hub/services/firebase_services.dart';
+import 'package:erasmus_hub/models/exchange_experience.dart';
 import 'package:erasmus_hub/models/user_profile.dart';
 import 'package:erasmus_hub/services/repositories/auth_repository.dart';
 import 'package:erasmus_hub/services/repositories/profile_repository.dart';
@@ -108,6 +109,18 @@ class FakeAuthRepository implements AuthRepository {
     emitSession(currentSession);
   }
 
+  @override
+  Future<void> reauthenticate(String password) async {
+    lastPassword = password;
+    _record('reauthenticate');
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    _record('deleteAccount');
+    emitSession(null);
+  }
+
   Future<void> dispose() => events.close();
 }
 
@@ -153,6 +166,43 @@ class FakeProfileRepository implements ProfileRepository {
     _profile = profile;
     _updates.add(profile);
   }
+
+  @override
+  Future<void> saveExperience(
+    String uid,
+    ExchangeExperience experience,
+  ) async {
+    final error = saveError;
+    if (error != null) throw error;
+    final current = _profile;
+    if (current == null) return;
+    final list = [...current.experiences];
+    final index = list.indexWhere((e) => e.id == experience.id);
+    if (index == -1) {
+      list.add(experience);
+    } else {
+      list[index] = experience;
+    }
+    _profile = current.copyWith(experiences: list);
+    _updates.add(_profile);
+  }
+
+  @override
+  Future<void> deleteExperience(String uid, String experienceId) async {
+    final error = saveError;
+    if (error != null) throw error;
+    final current = _profile;
+    if (current == null) return;
+    _profile = current.copyWith(
+      experiences: current.experiences
+          .where((e) => e.id != experienceId)
+          .toList(),
+    );
+    _updates.add(_profile);
+  }
+
+  /// The profile as the backend currently holds it.
+  UserProfile? get current => _profile;
 
   @override
   Future<void> deleteProfile(String uid) async {

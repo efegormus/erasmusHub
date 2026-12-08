@@ -32,3 +32,26 @@ Deploy only these rules to the configured project:
 ```sh
 firebase deploy --only firestore:rules --project erasmushub-group25-2026
 ```
+
+## Index configuration
+
+`firebase.json` tracks both `firestore.rules` and `firestore.indexes.json`.
+The index file intentionally has no composite indexes or single-field overrides:
+`FirestoreProfileRepository` currently reads a user document by UID and reads the
+user's experiences collection without filters or ordering. Neither query needs a
+composite index. Default automatic single-field indexing remains enabled.
+
+Add a composite index alongside any future query that requires it. Do not open
+posts, places, universities or cross-user profile access to work around an index
+error; those collections still need their own agreed access policy.
+
+The emulator regression suite also checks that a batch containing an allowed
+owner write and a forbidden cross-account write fails atomically. Emulators do
+not enforce production composite index requirements, so query/index compatibility
+must also be checked when adding real Firestore queries.
+
+To publish the tracked configuration after review:
+
+```sh
+firebase deploy --only firestore:rules,firestore:indexes --project erasmushub-group25-2026
+```

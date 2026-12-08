@@ -1,3 +1,4 @@
+import '../../models/exchange_experience.dart';
 import '../../models/user_profile.dart';
 
 abstract interface class ProfileRepository {
@@ -5,4 +6,6 @@ abstract interface class ProfileRepository {
   Stream<UserProfile?> watchProfile(String uid);
   Future<void> saveProfile(UserProfile profile);
   Future<void> deleteProfile(String uid);
+  Future<void> saveExperience(String uid, ExchangeExperience experience);
+  Future<void> deleteExperience(String uid, String experienceId);
 }
