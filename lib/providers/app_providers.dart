@@ -15,6 +15,7 @@ import '../services/repositories/profile_repository.dart';
 import '../services/preferences_service.dart';
 import 'settings_provider.dart';
 import '../services/repositories/university_repository.dart';
+import 'post_provider.dart';
 import 'profile_provider.dart';
 import 'session_provider.dart';
 import 'university_provider.dart';
@@ -81,6 +82,13 @@ class AppProviders extends StatelessWidget {
         create: (context) =>
             postRepository ??
             FirestorePostRepository(context.read<FirebaseFirestore>()),
+      ),
+      ChangeNotifierProxyProvider<SessionProvider, PostProvider>(
+        // bind restarts the My posts listener when the account changes.
+        create: (context) => PostProvider(context.read<PostRepository>()),
+        update: (context, session, posts) =>
+            (posts ?? PostProvider(context.read<PostRepository>()))
+              ..bind(session.session?.uid),
       ),
       ChangeNotifierProxyProvider<SessionProvider, UniversityProvider>(
         // Created lazily when Home first reads it (Home is behind the auth
