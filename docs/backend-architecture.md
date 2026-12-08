@@ -61,8 +61,8 @@ input is trimmed; password bytes are preserved, including spaces.
   a nonexistent-user sign-in reached Auth and returned `invalid-credential`; a
   server-only Firestore read returned `permission-denied` as required by the
   closed bootstrap rules. No test users or documents were created. The normal
-  app APK was restored afterwards. Only owner profile and
-  experience access is enabled; other feature collections remain denied.
+  app APK was restored afterwards. Current collection permissions and indexes
+  are documented in `firestore-rules.md`.
 - iOS build is not verified on this machine.
 
 Tests inject the initializer and repositories; they do not need credentials or
