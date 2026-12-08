@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_backend.dart';
+import 'support/fake_post_repository.dart';
 import 'support/pump_app.dart';
 
 import 'package:go_router/go_router.dart';
@@ -172,36 +173,63 @@ void main() {
     expect(router.state.uri.path, '/profile');
     expect(tester.takeException(), isNull);
   });
-  testWidgets('New post requires all ratings, publishes and opens its detail', (
+  testWidgets('New post requires all ratings and saves through the repository', (
     tester,
   ) async {
-    final original = List<Post>.of(placeholderPosts);
-    addTearDown(() {
-      placeholderPosts
-        ..clear()
-        ..addAll(original);
-    });
-    final router = await open(tester, '/posts/new?universityId=tu-delft');
+    final posts = FakePostRepository();
+    final router = await pumpApp(
+      tester,
+      path: '/posts/new?universityId=tu-delft',
+      postRepository: posts,
+    );
     await tapText(tester, 'Publish');
     expect(find.text('Give 1 to 5 stars.'), findsNWidgets(6));
-    expect(placeholderPosts.length, original.length);
-    await choose(tester, 1, 'Fall 2025');
-    final courses = find.byType(TextFormField).first;
-    await tester.ensureVisible(courses);
-    await tester.enterText(courses, 'Algorithms, Databases');
-    for (var i = 0; i < 6; i++) {
-      final star = find.byTooltip('Rate 4 of 5 stars').at(i);
-      await tester.ensureVisible(star);
-      await tester.tap(star);
-      await tester.pump();
-    }
+    expect(posts.posts, isEmpty);
+    await fillNewPost(tester);
     await tapText(tester, 'Publish');
-    expect(find.text('Post published'), findsOneWidget);
-    await tapText(tester, 'OK');
+    expect(find.text('Post published on the TU Delft page.'), findsOneWidget);
     expect(router.state.uri.path, '/universities/tu-delft');
-    expect(placeholderPosts.length, original.length + 1);
-    router.go('/posts/${placeholderPosts.first.id}');
-    await tester.pumpAndSettle();
-    expect(find.text('Courses: Algorithms, Databases'), findsOneWidget);
+    final saved = posts.posts.single;
+    expect(saved.authorId, 'test-user');
+    expect(saved.universityId, 'tu-delft');
+    expect(saved.courses, ['Algorithms', 'Databases']);
+    expect(saved.ratingFor(RatingCategory.housing), 4);
   });
+
+  testWidgets('New post shows an error and stays open when saving fails', (
+    tester,
+  ) async {
+    final router = await pumpApp(
+      tester,
+      path: '/posts/new?universityId=tu-delft',
+      postRepository: _FailingPostRepository(),
+    );
+    await fillNewPost(tester);
+    await tapText(tester, 'Publish');
+    expect(
+      find.text('Could not publish your post. Please try again.'),
+      findsOneWidget,
+    );
+    expect(router.state.uri.path, '/posts/new');
+    expect(find.text('Publish'), findsOneWidget);
+  });
+}
+
+/// Fills every required New post field with valid values.
+Future<void> fillNewPost(WidgetTester tester) async {
+  await choose(tester, 1, 'Fall 2025');
+  final courses = find.byType(TextFormField).first;
+  await tester.ensureVisible(courses);
+  await tester.enterText(courses, 'Algorithms, Databases');
+  for (var i = 0; i < 6; i++) {
+    final star = find.byTooltip('Rate 4 of 5 stars').at(i);
+    await tester.ensureVisible(star);
+    await tester.tap(star);
+    await tester.pump();
+  }
+}
+
+class _FailingPostRepository extends FakePostRepository {
+  @override
+  Future<String> createPost(Post post) async => throw Exception('denied');
 }
