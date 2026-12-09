@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'providers/settings_provider.dart';
 import 'core/router/app_router.dart';
+import 'core/router/app_routes.dart';
 import 'core/theme/app_theme.dart';
 import 'providers/session_provider.dart';
 
@@ -23,7 +24,12 @@ class _ErasmusHubAppState extends State<ErasmusHubApp> {
   void initState() {
     super.initState();
     if (widget.router == null) {
-      _ownedRouter = createAppRouter(session: context.read<SessionProvider>());
+      // Start at Home: the guard waits for the restored session, then keeps a
+      // signed-in student on Home and sends everyone else to login.
+      _ownedRouter = createAppRouter(
+        session: context.read<SessionProvider>(),
+        initialLocation: AppRoutes.home,
+      );
     }
   }
 
