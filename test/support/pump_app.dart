@@ -14,6 +14,7 @@ import 'package:go_router/go_router.dart';
 import 'fake_backend.dart';
 import 'fake_preferences.dart';
 
+import 'package:erasmus_hub/services/link_launcher.dart';
 import 'package:erasmus_hub/services/preferences_service.dart';
 
 import 'fake_post_repository.dart';
@@ -36,6 +37,7 @@ Future<GoRouter> pumpApp(
   FirebaseServices? services,
   bool settle = true,
   PreferencesService? preferencesService,
+  LinkLauncher? linkLauncher,
 }) async {
   late GoRouter appRouter;
   // Screen tests start authenticated on protected paths; guard tests pass an
@@ -61,6 +63,7 @@ Future<GoRouter> pumpApp(
     AppProviders(
       key: UniqueKey(),
       preferencesService: preferencesService ?? FakePreferencesService(),
+      linkLauncher: linkLauncher ?? FakeLinkLauncher(),
       services: services ?? fakeServices(),
       authRepository: authRepository ?? ownedRepository!,
       // Never let a signed-in test session reach the fake Firestore client.

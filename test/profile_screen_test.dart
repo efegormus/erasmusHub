@@ -4,6 +4,7 @@ import 'package:erasmus_hub/features/profile/profile_store.dart';
 import 'package:erasmus_hub/services/repositories/auth_repository.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_backend.dart';
@@ -23,6 +24,7 @@ Future<GoRouter> openProfile(
   double textScale = 1,
   FakeProfileRepository? repository,
   FakeAuthRepository? auth,
+  FakeLinkLauncher? launcher,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -39,6 +41,7 @@ Future<GoRouter> openProfile(
     path: AppRoutes.profile,
     authRepository: authRepository,
     profileRepository: profiles,
+    linkLauncher: launcher,
   );
 }
 
@@ -260,5 +263,235 @@ void main() {
     expect(find.text('Could not load your profile'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
     expect(find.text('Log out'), findsOneWidget);
+  });
+
+  testWidgets('A valid LinkedIn address is a link that opens in the browser', (
+    tester,
+  ) async {
+    final launcher = FakeLinkLauncher();
+    await openProfile(
+      tester,
+      launcher: launcher,
+      repository: FakeProfileRepository(
+        profile: kCurrentUser.copyWith(linkedin: 'linkedin.com/in/onur'),
+      ),
+    );
+    await tester.ensureVisible(find.text('linkedin.com/in/onur'));
+    await tester.tap(find.text('linkedin.com/in/onur'));
+    await tester.pumpAndSettle();
+    expect(launcher.opened, [Uri.parse('https://www.linkedin.com/in/onur')]);
+  });
+
+  testWidgets('A LinkedIn text that is not a web address stays plain text', (
+    tester,
+  ) async {
+    final launcher = FakeLinkLauncher();
+    await openProfile(
+      tester,
+      launcher: launcher,
+      repository: FakeProfileRepository(
+        profile: kCurrentUser.copyWith(linkedin: 'my linkedin'),
+      ),
+    );
+    expect(find.text('LinkedIn: my linkedin'), findsOneWidget);
+    await tester.ensureVisible(find.text('LinkedIn: my linkedin'));
+    await tester.tap(find.text('LinkedIn: my linkedin'));
+    await tester.pumpAndSettle();
+    expect(launcher.opened, isEmpty);
+  });
+
+  testWidgets('An empty LinkedIn field says Not added', (tester) async {
+    await openProfile(
+      tester,
+      repository: FakeProfileRepository(
+        profile: kCurrentUser.copyWith(linkedin: ''),
+      ),
+    );
+    expect(find.text('LinkedIn: Not added'), findsOneWidget);
+  });
+
+  testWidgets('A link that cannot be opened shows a message', (tester) async {
+    await openProfile(
+      tester,
+      launcher: FakeLinkLauncher(result: false),
+      repository: FakeProfileRepository(
+        profile: kCurrentUser.copyWith(linkedin: 'linkedin.com/in/onur'),
+      ),
+    );
+    await tester.ensureVisible(find.text('linkedin.com/in/onur'));
+    await tester.tap(find.text('linkedin.com/in/onur'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not open this link.'), findsOneWidget);
+  });
+
+  testWidgets('An Instagram handle opens that Instagram profile', (
+    tester,
+  ) async {
+    final launcher = FakeLinkLauncher();
+    await openProfile(
+      tester,
+      launcher: launcher,
+      repository: FakeProfileRepository(
+        profile: kCurrentUser.copyWith(instagram: 'onurutku_batmaz'),
+      ),
+    );
+    await tester.ensureVisible(find.text('@onurutku_batmaz'));
+    await tester.tap(find.text('@onurutku_batmaz'));
+    await tester.pumpAndSettle();
+    expect(launcher.opened, [
+      Uri.parse('https://www.instagram.com/onurutku_batmaz'),
+    ]);
+  });
+
+  testWidgets('An empty Instagram field says Not added', (tester) async {
+    await openProfile(
+      tester,
+      repository: FakeProfileRepository(
+        profile: kCurrentUser.copyWith(instagram: ''),
+      ),
+    );
+    expect(find.text('Instagram: Not added'), findsOneWidget);
+  });
+
+  testWidgets('Profile shows an Instagram username with the @ in front', (
+    tester,
+  ) async {
+    await openProfile(
+      tester,
+      repository: FakeProfileRepository(
+        profile: kCurrentUser.copyWith(instagram: 'onurutku_batmaz'),
+      ),
+    );
+    expect(find.text('@onurutku_batmaz'), findsOneWidget);
+  });
+
+  testWidgets('Edit profile keeps only the username, the @ is automatic', (
+    tester,
+  ) async {
+    final repository = FakeProfileRepository();
+    await openProfile(tester, repository: repository);
+    await openEdit(tester);
+    await tester.enterText(
+      find.byType(TextFormField).at(3),
+      '@onurutku_batmaz',
+    );
+    await tester.ensureVisible(find.text('Save changes'));
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    expect(repository.saved.single.instagram, 'onurutku_batmaz');
+  });
+
+  testWidgets('Edit profile rejects an Instagram username with spaces', (
+    tester,
+  ) async {
+    final repository = FakeProfileRepository();
+    await openProfile(tester, repository: repository);
+    await openEdit(tester);
+    await tester.enterText(find.byType(TextFormField).at(3), 'two words');
+    await tester.ensureVisible(find.text('Save changes'));
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Use only letters, numbers, dots and underscores.'),
+      findsOneWidget,
+    );
+    expect(repository.saved, isEmpty);
+  });
+
+  testWidgets('Edit profile keeps only the LinkedIn username', (tester) async {
+    final repository = FakeProfileRepository();
+    await openProfile(tester, repository: repository);
+    await openEdit(tester);
+    await tester.enterText(
+      find.byType(TextFormField).at(4),
+      'https://www.linkedin.com/in/onur-utku-batmaz/',
+    );
+    await tester.ensureVisible(find.text('Save changes'));
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    expect(repository.saved.single.linkedin, 'onur-utku-batmaz');
+  });
+
+  testWidgets('Edit profile rejects a LinkedIn username with spaces', (
+    tester,
+  ) async {
+    final repository = FakeProfileRepository();
+    await openProfile(tester, repository: repository);
+    await openEdit(tester);
+    await tester.enterText(find.byType(TextFormField).at(4), 'two words');
+    await tester.ensureVisible(find.text('Save changes'));
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Use 3 or more letters, numbers or hyphens.'),
+      findsOneWidget,
+    );
+    expect(repository.saved, isEmpty);
+  });
+
+  testWidgets('Tapping the phone number copies it', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await openProfile(
+      tester,
+      repository: FakeProfileRepository(
+        profile: kCurrentUser.copyWith(phone: '+90 555 111 22 33'),
+      ),
+    );
+    await tester.ensureVisible(find.text('+90 555 111 22 33'));
+    await tester.tap(find.text('+90 555 111 22 33'));
+    await tester.pumpAndSettle();
+    expect(copied, '+90 555 111 22 33');
+    expect(find.text('Phone number copied'), findsOneWidget);
+  });
+
+  testWidgets('An empty phone number says Not added', (tester) async {
+    await openProfile(
+      tester,
+      repository: FakeProfileRepository(
+        profile: kCurrentUser.copyWith(phone: ''),
+      ),
+    );
+    expect(find.text('Phone: Not added'), findsOneWidget);
+  });
+
+  testWidgets('Edit profile asks for the phone number with a country code', (
+    tester,
+  ) async {
+    final repository = FakeProfileRepository();
+    await openProfile(tester, repository: repository);
+    await openEdit(tester);
+    await tester.enterText(find.byType(TextFormField).at(5), '0555 111 22 33');
+    await tester.ensureVisible(find.text('Save changes'));
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Include the country code, e.g. +90 555 111 22 33.'),
+      findsOneWidget,
+    );
+    expect(repository.saved, isEmpty);
+
+    await tester.enterText(
+      find.byType(TextFormField).at(5),
+      '+90 555 111 22 33',
+    );
+    await tester.ensureVisible(find.text('Save changes'));
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    expect(repository.saved.single.phone, '+90 555 111 22 33');
   });
 }

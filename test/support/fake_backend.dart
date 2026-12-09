@@ -5,6 +5,7 @@ import 'package:erasmus_hub/core/data/profile_data.dart';
 import 'package:erasmus_hub/services/firebase_services.dart';
 import 'package:erasmus_hub/models/exchange_experience.dart';
 import 'package:erasmus_hub/models/user_profile.dart';
+import 'package:erasmus_hub/services/link_launcher.dart';
 import 'package:erasmus_hub/services/repositories/auth_repository.dart';
 import 'package:erasmus_hub/services/repositories/profile_repository.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -214,4 +215,18 @@ class FakeProfileRepository implements ProfileRepository {
   void emitError(Object error) => _updates.addError(error);
 
   Future<void> dispose() => _updates.close();
+}
+
+/// Records the links the app tries to open; nothing leaves the test.
+class FakeLinkLauncher implements LinkLauncher {
+  FakeLinkLauncher({this.result = true});
+
+  final bool result;
+  final List<Uri> opened = [];
+
+  @override
+  Future<bool> open(Uri uri) async {
+    opened.add(uri);
+    return result;
+  }
 }

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/link_utils.dart';
 import '../../core/utils/validators.dart';
 import '../../models/exchange_experience.dart';
 import '../../providers/profile_provider.dart';
@@ -41,8 +42,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _name = TextEditingController(text: p?.name ?? '');
     _major = TextEditingController(text: p?.major ?? '');
     _minor = TextEditingController(text: p?.minor ?? '');
-    _instagram = TextEditingController(text: p?.instagram ?? '');
-    _linkedin = TextEditingController(text: p?.linkedin ?? '');
+    _instagram = TextEditingController(
+      text: instagramHandle(p?.instagram ?? ''),
+    );
+    _linkedin = TextEditingController(text: linkedinHandle(p?.linkedin ?? ''));
     _phone = TextEditingController(text: p?.phone ?? '');
     _status = p?.status ?? ExchangeStatus.planning;
   }
@@ -56,14 +59,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _linkedin.dispose();
     _phone.dispose();
     super.dispose();
-  }
-
-  String? _validatePhone(String? value) {
-    final text = value?.trim() ?? '';
-    if (text.isEmpty) return null;
-    return RegExp(r'^[+0-9 ()-]{7,}$').hasMatch(text)
-        ? null
-        : 'Enter a valid phone number.';
   }
 
   /// Adds or updates an experience in Firestore and reports a failure.
@@ -140,8 +135,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           major: _major.text.trim(),
           minor: _minor.text.trim(),
           status: _status,
-          instagram: _instagram.text.trim(),
-          linkedin: _linkedin.text.trim(),
+          instagram: instagramHandle(_instagram.text),
+          linkedin: linkedinHandle(_linkedin.text),
           phone: _phone.text.trim(),
         ),
       );
@@ -314,18 +309,25 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     const SizedBox(height: AppSpacing.sm),
                     TextFormField(
                       controller: _instagram,
+                      autocorrect: false,
                       decoration: const InputDecoration(
                         labelText: 'Instagram',
-                        hintText: '@username',
+                        prefixText: '@',
+                        hintText: 'username',
                       ),
+                      validator: validateInstagramHandle,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     TextFormField(
                       controller: _linkedin,
                       keyboardType: TextInputType.url,
                       decoration: const InputDecoration(
-                        labelText: 'LinkedIn URL',
+                        labelText: 'LinkedIn',
+                        prefixText: 'linkedin.com/in/',
+                        hintText: 'username',
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
                       ),
+                      validator: validateLinkedinHandle,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     TextFormField(
@@ -333,8 +335,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       keyboardType: TextInputType.phone,
                       decoration: const InputDecoration(
                         labelText: 'Phone number',
+                        hintText: '+90 555 111 22 33',
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                        helperText: 'Include the country code.',
                       ),
-                      validator: _validatePhone,
+                      validator: validatePhoneNumber,
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     FilledButton(

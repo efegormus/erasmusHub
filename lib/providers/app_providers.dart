@@ -12,6 +12,7 @@ import '../services/firestore_post_repository.dart';
 import '../services/repositories/auth_repository.dart';
 import '../services/repositories/post_repository.dart';
 import '../services/repositories/profile_repository.dart';
+import '../services/link_launcher.dart';
 import '../services/preferences_service.dart';
 import 'settings_provider.dart';
 import '../services/repositories/university_repository.dart';
@@ -28,6 +29,7 @@ class AppProviders extends StatelessWidget {
     this.authRepository,
     this.profileRepository,
     this.preferencesService,
+    this.linkLauncher,
     this.universityRepository,
     this.postRepository,
   });
@@ -37,6 +39,7 @@ class AppProviders extends StatelessWidget {
   final AuthRepository? authRepository;
   final ProfileRepository? profileRepository;
   final PreferencesService? preferencesService;
+  final LinkLauncher? linkLauncher;
   final UniversityRepository? universityRepository;
   final PostRepository? postRepository;
 
@@ -45,6 +48,9 @@ class AppProviders extends StatelessWidget {
     providers: [
       Provider<PreferencesService>(
         create: (_) => preferencesService ?? PreferencesService(),
+      ),
+      Provider<LinkLauncher>(
+        create: (_) => linkLauncher ?? const UrlLauncherLinkLauncher(),
       ),
       ChangeNotifierProvider<SettingsProvider>(
         create: (context) =>
