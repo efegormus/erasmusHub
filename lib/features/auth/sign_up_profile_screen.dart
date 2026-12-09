@@ -39,6 +39,7 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
   ExchangeStatus _status = ExchangeStatus.planning;
   TextEditingController? _universityField;
   bool _submitting = false;
+  SignUpCredentials? _credentials;
 
   @override
   void dispose() {
@@ -60,8 +61,12 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
     if (!_formKey.currentState!.validate()) return;
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
-    final credentials = GoRouterState.of(context).extra;
-    if (credentials is! SignUpCredentials) {
+    // Keep the credentials: the router refreshes once the account exists, and
+    // a retry after a failed profile save must not send the student back.
+    final extra = GoRouterState.of(context).extra;
+    if (extra is SignUpCredentials) _credentials = extra;
+    final credentials = _credentials;
+    if (credentials == null) {
       messenger.showSnackBar(
         const SnackBar(content: Text('Please start from step 1.')),
       );
