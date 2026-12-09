@@ -378,7 +378,9 @@ void main() {
   /// Fills the Add university form; [name] goes in the first field.
   Future<void> fillAddForm(WidgetTester tester, String name) async {
     await tester.enterText(find.byType(TextFormField).first, name);
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.tap(find.text('Select country'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'aust');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Austria').last);
     await tester.pumpAndSettle();
@@ -417,6 +419,30 @@ void main() {
     await tester.enterText(find.byType(TextField), 'university of g');
     await tester.pumpAndSettle();
     expect(find.text('University of Graz'), findsOneWidget);
+  });
+
+  testWidgets('Add university country search narrows the list', (tester) async {
+    final repository = FakeUniversityRepository(_universities);
+    final router = await openScreens(tester, '/', repository: repository);
+    router.push('/add-university');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Select country'));
+    await tester.pumpAndSettle();
+    expect(find.text('Singapore'), findsNothing);
+    await tester.enterText(find.byType(TextField).last, 'singa');
+    await tester.pumpAndSettle();
+    expect(find.text('Singapore'), findsOneWidget);
+    expect(find.text('Austria'), findsNothing);
+    await tester.enterText(find.byType(TextField).last, 'zzz');
+    await tester.pumpAndSettle();
+    expect(find.text('No country found.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'singa');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Singapore'));
+    await tester.pumpAndSettle();
+    expect(find.text('Singapore'), findsOneWidget);
+    expect(find.text('Select country'), findsNothing);
   });
 
   testWidgets('Add university rejects a duplicate name', (tester) async {
