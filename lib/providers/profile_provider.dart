@@ -24,8 +24,7 @@ class ProfileProvider extends ChangeNotifier {
   Object? get error => _error;
 
   /// Signed in, finished loading, but no profile document exists.
-  bool get isEmpty =>
-      _uid != null && !_isLoading && _error == null && _profile == null;
+  bool get isEmpty => _uid != null && !_isLoading && _error == null && _profile == null;
 
   /// Called whenever the signed-in user changes. Null means signed out.
   void bind(String? uid) {
@@ -38,21 +37,19 @@ class ProfileProvider extends ChangeNotifier {
     _isLoading = uid != null;
     if (uid != null) {
       try {
-        _subscription = _repository
-            .watchProfile(uid)
-            .listen(
-              (profile) {
-                _profile = profile;
-                _error = null;
-                _isLoading = false;
-                _notify();
-              },
-              onError: (Object error, StackTrace stack) {
-                _error = error;
-                _isLoading = false;
-                _notify();
-              },
-            );
+        _subscription = _repository.watchProfile(uid).listen(
+          (profile) {
+            _profile = profile;
+            _error = null;
+            _isLoading = false;
+            _notify();
+          },
+          onError: (Object error, StackTrace stack) {
+            _error = error;
+            _isLoading = false;
+            _notify();
+          },
+        );
       } catch (error) {
         // A repository that fails to start must show an error, not crash.
         _error = error;

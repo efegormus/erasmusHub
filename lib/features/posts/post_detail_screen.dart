@@ -189,9 +189,9 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                         Text(
                           'No comments yet. Be the first to ask something.',
                           style: AppTextStyles.body.copyWith(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       for (final comment in post.comments)
