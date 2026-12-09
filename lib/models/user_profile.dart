@@ -58,12 +58,13 @@ class UserProfile {
       experiences: experiences ?? this.experiences,
     );
   }
+
   /// Experiences live in a subcollection, so they are passed in separately.
   factory UserProfile.fromMap(
-      Map<String, dynamic> map,
-      String id, {
-        List<ExchangeExperience> experiences = const [],
-      }) {
+    Map<String, dynamic> map,
+    String id, {
+    List<ExchangeExperience> experiences = const [],
+  }) {
     return UserProfile(
       id: id,
       name: map['name'] as String? ?? '',
@@ -71,7 +72,8 @@ class UserProfile {
       homeUniversity: map['homeUniversity'] as String? ?? '',
       major: map['major'] as String? ?? '',
       minor: map['minor'] as String? ?? '',
-      status: ExchangeStatus.values.asNameMap()[map['status']] ??
+      status:
+          ExchangeStatus.values.asNameMap()[map['status']] ??
           ExchangeStatus.planning,
       instagram: map['instagram'] as String? ?? '',
       linkedin: map['linkedin'] as String? ?? '',

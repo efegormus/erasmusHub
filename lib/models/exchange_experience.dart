@@ -61,17 +61,20 @@ class ExchangeExperience {
       status: status ?? this.status,
     );
   }
+
   factory ExchangeExperience.fromMap(Map<String, dynamic> map, String id) {
     return ExchangeExperience(
       id: id,
       hostUniversity: map['hostUniversity'] as String? ?? '',
       city: map['city'] as String? ?? '',
       country: map['country'] as String? ?? '',
-      program: ExchangeProgram.values.asNameMap()[map['program']] ??
+      program:
+          ExchangeProgram.values.asNameMap()[map['program']] ??
           ExchangeProgram.exchange,
       term: map['term'] as String? ?? '',
       department: map['department'] as String? ?? '',
-      status: ExchangeStatus.values.asNameMap()[map['status']] ??
+      status:
+          ExchangeStatus.values.asNameMap()[map['status']] ??
           ExchangeStatus.returned,
     );
   }

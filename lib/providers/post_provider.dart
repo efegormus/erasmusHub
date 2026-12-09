@@ -40,19 +40,21 @@ class PostProvider extends ChangeNotifier {
     _isLoading = uid != null;
     if (uid != null) {
       try {
-        _subscription = _repository.watchPosts(authorId: uid).listen(
-          (posts) {
-            _myPosts = posts;
-            _error = null;
-            _isLoading = false;
-            _notify();
-          },
-          onError: (Object error, StackTrace stack) {
-            _error = error;
-            _isLoading = false;
-            _notify();
-          },
-        );
+        _subscription = _repository
+            .watchPosts(authorId: uid)
+            .listen(
+              (posts) {
+                _myPosts = posts;
+                _error = null;
+                _isLoading = false;
+                _notify();
+              },
+              onError: (Object error, StackTrace stack) {
+                _error = error;
+                _isLoading = false;
+                _notify();
+              },
+            );
       } catch (error) {
         // A repository that fails to start must show an error, not crash.
         _error = error;

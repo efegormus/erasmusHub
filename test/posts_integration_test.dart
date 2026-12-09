@@ -57,6 +57,14 @@ Future<void> choose(WidgetTester tester, int index, String value) async {
   await tester.pumpAndSettle();
 }
 
+/// Picks a host university in the searchable Add exchange field.
+Future<void> chooseUniversity(WidgetTester tester, String name) async {
+  await tester.tap(find.text('Select university'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(name).last);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(() => profileStore.update(kCurrentUser));
   testWidgets(
@@ -127,8 +135,8 @@ void main() {
       expect(find.text('Please select a university.'), findsOneWidget);
       expect(find.text('Choose Going or Returned.'), findsOneWidget);
       expect(profiles.current!.experiences.length, originalCount);
-      await choose(tester, 0, 'Lund University');
-      await choose(tester, 1, 'Spring 2027');
+      await chooseUniversity(tester, 'Lund University');
+      await choose(tester, 0, 'Spring 2027');
       await tapText(tester, 'Going');
       await tapText(tester, 'Save exchange');
       await tapText(tester, 'OK');
@@ -163,8 +171,8 @@ void main() {
       profiles,
     );
     final count = profiles.current!.experiences.length;
-    await choose(tester, 0, 'TU Delft');
-    await choose(tester, 1, 'Fall 2026');
+    await chooseUniversity(tester, 'TU Delft');
+    await choose(tester, 0, 'Fall 2026');
     await tapText(tester, 'Going');
     await tapText(tester, 'Save exchange');
     await tapText(tester, 'OK');
@@ -203,30 +211,31 @@ void main() {
     expect(find.text('Is housing hard?'), findsOneWidget);
   });
 
-  testWidgets('New post requires all ratings and saves through the repository', (
-    tester,
-  ) async {
-    final posts = FakePostRepository();
-    final router = await pumpApp(
-      tester,
-      path: '/posts/new?universityId=tu-delft',
-      postRepository: posts,
-    );
-    await tapText(tester, 'Publish');
-    expect(find.text('Give 1 to 5 stars.'), findsNWidgets(6));
-    expect(posts.posts, isEmpty);
-    await fillNewPost(tester);
-    await tapText(tester, 'Publish');
-    expect(find.text('Post published on the TU Delft page.'), findsOneWidget);
-    expect(find.text('Post published'), findsOneWidget);
-    await tapText(tester, 'OK');
-    expect(router.state.uri.path, '/universities/tu-delft');
-    final saved = posts.posts.single;
-    expect(saved.authorId, 'test-user');
-    expect(saved.universityId, 'tu-delft');
-    expect(saved.courses, ['Algorithms', 'Databases']);
-    expect(saved.ratingFor(RatingCategory.housing), 4);
-  });
+  testWidgets(
+    'New post requires all ratings and saves through the repository',
+    (tester) async {
+      final posts = FakePostRepository();
+      final router = await pumpApp(
+        tester,
+        path: '/posts/new?universityId=tu-delft',
+        postRepository: posts,
+      );
+      await tapText(tester, 'Publish');
+      expect(find.text('Give 1 to 5 stars.'), findsNWidgets(6));
+      expect(posts.posts, isEmpty);
+      await fillNewPost(tester);
+      await tapText(tester, 'Publish');
+      expect(find.text('Post published on the TU Delft page.'), findsOneWidget);
+      expect(find.text('Post published'), findsOneWidget);
+      await tapText(tester, 'OK');
+      expect(router.state.uri.path, '/universities/tu-delft');
+      final saved = posts.posts.single;
+      expect(saved.authorId, 'test-user');
+      expect(saved.universityId, 'tu-delft');
+      expect(saved.courses, ['Algorithms', 'Databases']);
+      expect(saved.ratingFor(RatingCategory.housing), 4);
+    },
+  );
 
   testWidgets('New post shows an error and stays open when saving fails', (
     tester,

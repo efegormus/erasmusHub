@@ -90,6 +90,26 @@ class UniversityProvider extends ChangeNotifier {
     ),
   );
 
+  /// Every university ordered by name, ignoring Home's search and filter.
+  /// For pickers such as Add exchange; errors are passed on to the caller.
+  Future<List<University>> loadAll() async {
+    final completer = Completer<List<University>>();
+    final subscription = _repository.watchUniversities().listen(
+      (universities) {
+        if (!completer.isCompleted) completer.complete(universities);
+      },
+      onError: (Object error, StackTrace stack) {
+        if (!completer.isCompleted) completer.completeError(error, stack);
+      },
+    );
+    try {
+      return await completer.future;
+    } finally {
+      // Not awaited: the first answer is all this one-time load needs.
+      unawaited(subscription.cancel());
+    }
+  }
+
   Future<University?> getUniversity(String id) => _repository.getUniversity(id);
 
   // Every search/filter change replaces the subscription, so a slow answer for

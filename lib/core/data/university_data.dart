@@ -67,23 +67,33 @@ final List<University> placeholderUniversities = [
 
 /// Countries offered in the Add university form.
 const List<String> kUniversityCountries = [
+  'Australia',
   'Austria',
   'Belgium',
+  'Canada',
+  'China',
   'Czechia',
   'Denmark',
   'Finland',
   'France',
   'Germany',
+  'Hong Kong',
   'Hungary',
   'Ireland',
   'Italy',
+  'Japan',
   'Netherlands',
   'Norway',
   'Poland',
   'Portugal',
+  'Singapore',
+  'South Korea',
   'Spain',
   'Sweden',
   'Switzerland',
+  'Turkey',
+  'United Kingdom',
+  'United States',
 ];
 
 /// Posts about one university, newest first (same order as placeholderPosts).

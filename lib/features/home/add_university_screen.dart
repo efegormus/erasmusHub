@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/data/university_data.dart';
+import '../../core/data/countries.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/validators.dart';
@@ -12,6 +12,7 @@ import '../../services/repositories/university_repository.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_snack_bar.dart';
 import '../../shared/widgets/app_text_field.dart';
+import '../../shared/widgets/search_picker_field.dart';
 import '../posts/widgets/form_widgets.dart';
 
 /// Add university (screen 15): name, country and city of a missing university.
@@ -157,18 +158,16 @@ class _AddUniversityScreenState extends State<AddUniversityScreen> {
                   const SizedBox(height: AppSpacing.md),
                   LabeledField(
                     label: 'Country',
-                    child: DropdownButtonFormField<String>(
+                    child: SearchPickerField(
                       initialValue: _country,
-                      isExpanded: true,
-                      decoration: dropdownDecoration(context, 'Select country'),
-                      validator: _validateCountry,
-                      items: [
-                        for (final country in kUniversityCountries)
-                          DropdownMenuItem(
-                            value: country,
-                            child: Text(country),
-                          ),
+                      options: [
+                        for (final country in kAllCountries)
+                          PickerOption(value: country, label: country),
                       ],
+                      hint: 'Select country',
+                      searchHint: 'Search country',
+                      emptyText: 'No country found.',
+                      validator: _validateCountry,
                       onChanged: (value) => setState(() => _country = value),
                     ),
                   ),

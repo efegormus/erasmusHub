@@ -43,11 +43,11 @@ class FirestoreProfileRepository implements ProfileRepository {
             .collection('experiences')
             .snapshots()
             .listen((snap) {
-          experiences = snap.docs
-              .map((d) => ExchangeExperience.fromMap(d.data(), d.id))
-              .toList();
-          emit();
-        }, onError: controller.addError);
+              experiences = snap.docs
+                  .map((d) => ExchangeExperience.fromMap(d.data(), d.id))
+                  .toList();
+              emit();
+            }, onError: controller.addError);
       },
       onCancel: () async {
         await profileSub?.cancel();

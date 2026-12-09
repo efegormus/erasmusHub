@@ -114,8 +114,10 @@ void main() {
         linkedinHandle('https://www.linkedin.com/in/onur-utku-batmaz/?x=1'),
         'onur-utku-batmaz',
       );
-      expect(linkedinHandle('linkedin.com/in/onur-utku-batmaz'),
-          'onur-utku-batmaz');
+      expect(
+        linkedinHandle('linkedin.com/in/onur-utku-batmaz'),
+        'onur-utku-batmaz',
+      );
     });
 
     test('a username becomes the profile link', () {

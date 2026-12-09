@@ -51,7 +51,11 @@ void main() {
       ),
     );
     addTearDown(auth.dispose);
-    final router = await pumpApp(tester, path: '/profile', authRepository: auth);
+    final router = await pumpApp(
+      tester,
+      path: '/profile',
+      authRepository: auth,
+    );
     await tester.ensureVisible(find.text('Log out'));
     await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();

@@ -33,14 +33,8 @@ class FirestorePostRepository implements PostRepository {
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map(
-          (snap) => snap.docs
-              .map(
-                (doc) => Post.fromMap(
-                  doc.data(),
-                  doc.id,
-                ),
-              )
-              .toList(),
+          (snap) =>
+              snap.docs.map((doc) => Post.fromMap(doc.data(), doc.id)).toList(),
         );
   }
 
@@ -67,19 +61,15 @@ class FirestorePostRepository implements PostRepository {
           hasPostEvent = true;
           emit();
         }, onError: controller.addError);
-        commentsSub = _comments(id).orderBy('createdAt').snapshots().listen((
-          snap,
-        ) {
-          comments = snap.docs
-              .map(
-                (d) => Comment.fromMap(
-                  d.data(),
-                  d.id,
-                ),
-              )
-              .toList();
-          emit();
-        }, onError: controller.addError);
+        commentsSub = _comments(id)
+            .orderBy('createdAt')
+            .snapshots()
+            .listen((snap) {
+              comments = snap.docs
+                  .map((d) => Comment.fromMap(d.data(), d.id))
+                  .toList();
+              emit();
+            }, onError: controller.addError);
       },
       onCancel: () async {
         await postSub?.cancel();
@@ -93,10 +83,7 @@ class FirestorePostRepository implements PostRepository {
   @override
   Future<String> createPost(Post post) async {
     final doc = _posts.doc();
-    await doc.set({
-      ...post.toMap(),
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+    await doc.set({...post.toMap(), 'createdAt': FieldValue.serverTimestamp()});
     return doc.id;
   }
 
@@ -115,8 +102,6 @@ class FirestorePostRepository implements PostRepository {
   /// Firestore picks the comment id; comment.id is ignored.
   @override
   Future<void> addComment(String postId, Comment comment) =>
-      _comments(postId).add({
-        ...comment.toMap(),
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+      _comments(postId)
+          .add({...comment.toMap(), 'createdAt': FieldValue.serverTimestamp()});
 }

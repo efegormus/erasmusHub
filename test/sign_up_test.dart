@@ -119,11 +119,7 @@ void main() {
     tester,
   ) async {
     final auth = FakeAuthRepository();
-    await _openSignUp(
-      tester,
-      auth: auth,
-      profiles: FakeProfileRepository(),
-    );
+    await _openSignUp(tester, auth: auth, profiles: FakeProfileRepository());
     await _completeAccountStep(tester);
     await _fillProfileStep(tester);
     await tester.enterText(

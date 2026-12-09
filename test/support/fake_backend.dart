@@ -169,10 +169,7 @@ class FakeProfileRepository implements ProfileRepository {
   }
 
   @override
-  Future<void> saveExperience(
-    String uid,
-    ExchangeExperience experience,
-  ) async {
+  Future<void> saveExperience(String uid, ExchangeExperience experience) async {
     final error = saveError;
     if (error != null) throw error;
     final current = _profile;
