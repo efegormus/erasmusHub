@@ -1,56 +1,102 @@
+import 'dart:async';
+
 import 'package:erasmus_hub/models/comment.dart';
 import 'package:erasmus_hub/models/exchange_experience.dart';
 import 'package:erasmus_hub/models/post.dart';
 import 'package:erasmus_hub/services/repositories/post_repository.dart';
 
-/// In-memory PostRepository for University detail tests.
-/// [watchError] makes watchPosts fail (posts error state).
+/// In-memory PostRepository for post and University detail tests.
+/// Streams emit the current list and again after every change, like
+/// Firestore snapshots. [watchError] makes watchPosts and watchPost fail;
+/// [actionError] makes createPost, deletePost and addComment fail.
 class FakePostRepository implements PostRepository {
   FakePostRepository([List<Post> initial = const []])
     : posts = List.of(initial);
 
   final List<Post> posts;
   Object? watchError;
+  Object? actionError;
+  final _changes = StreamController<void>.broadcast(sync: true);
+
+  Stream<T> _live<T>(T Function() read) => Stream.multi((listener) {
+    final error = watchError;
+    if (error != null) {
+      listener.addError(error);
+      return;
+    }
+    listener.add(read());
+    final sub = _changes.stream.listen((_) => listener.add(read()));
+    listener.onCancel = sub.cancel;
+  });
+
+  void _check() {
+    final error = actionError;
+    if (error != null) throw error;
+  }
+
+  Post? _find(String id) {
+    for (final post in posts) {
+      if (post.id == id) return post;
+    }
+    return null;
+  }
 
   @override
   Stream<List<Post>> watchPosts({String? universityId, String? authorId}) =>
-      Stream.multi((listener) {
-        final error = watchError;
-        if (error != null) {
-          listener.addError(error);
-          return;
-        }
-        listener.add(
-          posts
-              .where(
-                (p) =>
-                    (universityId == null || p.universityId == universityId) &&
-                    (authorId == null || p.authorId == authorId),
-              )
-              .toList(),
-        );
-      });
+      _live(
+        () => posts
+            .where(
+              (p) =>
+                  (universityId == null || p.universityId == universityId) &&
+                  (authorId == null || p.authorId == authorId),
+            )
+            .toList(),
+      );
 
   @override
-  Stream<Post?> watchPost(String id) => Stream.multi((listener) {
-    for (final post in posts) {
-      if (post.id == id) return listener.add(post);
-    }
-    listener.add(null);
-  });
+  Stream<Post?> watchPost(String id) => _live(() => _find(id));
 
   @override
   Future<String> createPost(Post post) async {
+    _check();
     posts.insert(0, post);
+    _changes.add(null);
     return post.id;
   }
 
   @override
-  Future<void> deletePost(String id) async =>
-      posts.removeWhere((p) => p.id == id);
+  Future<void> deletePost(String id) async {
+    _check();
+    posts.removeWhere((p) => p.id == id);
+    _changes.add(null);
+  }
 
+  /// Replaces the post with a copy, so shared placeholder posts stay as
+  /// they were for other tests.
   @override
-  Future<void> addComment(String postId, Comment comment) async {}
+  Future<void> addComment(String postId, Comment comment) async {
+    _check();
+    final index = posts.indexWhere((p) => p.id == postId);
+    if (index < 0) return;
+    final old = posts[index];
+    posts[index] = Post(
+      id: old.id,
+      universityId: old.universityId,
+      universityName: old.universityName,
+      title: old.title,
+      author: old.author,
+      authorId: old.authorId,
+      term: old.term,
+      major: old.major,
+      program: old.program,
+      courses: old.courses,
+      ratings: old.ratings,
+      tip: old.tip,
+      createdAt: old.createdAt,
+      comments: [...old.comments, comment],
+    );
+    _changes.add(null);
+  }
 }
 
 /// A post about [universityId] with the given category ratings.
