@@ -1,5 +1,16 @@
 # Authentication routing
 
+## Efe's contribution
+
+I connected `createAppRouter` in `lib/core/router/app_router.dart` to
+`SessionProvider` and made `ErasmusHubApp` own the router lifecycle. Protected
+deep links wait for session restoration, and signed-out users are redirected to
+login, including after logout or navigation through an old URL. I updated
+`test/support/pump_app.dart` to exercise the real guard with fake repositories
+and added `test/router_auth_guard_test.dart` for protected routes, restoration,
+logout and back-navigation checks. See [my Step 3 note](step3-efe.md) for the
+rest of my contribution and screenshot references.
+
 The app owns a GoRouter bound to SessionProvider. Auth stream changes refresh its
 redirect logic, so logout or a session error blocks protected deep links and
 navigation through an old URL. Protected screens are replaced by login after
@@ -16,8 +27,8 @@ email-verification gate; existing signup and verification UI flows are retained.
 Already-authenticated users can still visit login explicitly.
 
 Firestore rules remain the server-side access boundary. Client-side redirects do
-not replace them. Some screens, including email verification and account deletion,
-still have prototype actions; this change does not implement those backends.
+not replace them. The guard does not implement email verification or account deletion; those
+actions belong to their feature screens and repositories.
 
 ## Tests
 
