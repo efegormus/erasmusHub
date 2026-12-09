@@ -1,19 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
-import '../../core/data/posts_data.dart';
-import '../../core/data/profile_data.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/comment.dart';
 import '../../models/post.dart';
+import '../../providers/post_provider.dart';
+import '../../providers/profile_provider.dart';
+import '../../providers/session_provider.dart';
 import '../../shared/widgets/app_card.dart';
+import '../../shared/widgets/app_snack_bar.dart';
+import '../../shared/widgets/error_view.dart';
+import '../../shared/widgets/loading_view.dart';
 import 'widgets/comment_tile.dart';
 import 'widgets/rating_row.dart';
 import 'widgets/report_dialog.dart';
 
-/// Post detail (screen 08): ratings, courses, tip and comments.
+/// Post detail (screen 08): ratings, courses, tip and comments, read live
+/// from Firestore through PostProvider.
 class PostDetailScreen extends StatefulWidget {
   const PostDetailScreen({super.key, required this.postId});
 
@@ -25,7 +31,22 @@ class PostDetailScreen extends StatefulWidget {
 
 class _PostDetailScreenState extends State<PostDetailScreen> {
   final _commentController = TextEditingController();
-  late final Post? _post = postById(widget.postId);
+  late Stream<Post?> _post;
+  bool _isSending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _post = context.read<PostProvider>().watchPost(widget.postId);
+  }
+
+  @override
+  void didUpdateWidget(PostDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.postId != widget.postId) {
+      _post = context.read<PostProvider>().watchPost(widget.postId);
+    }
+  }
 
   @override
   void dispose() {
@@ -33,22 +54,50 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     super.dispose();
   }
 
-  bool get _canSend => _commentController.text.trim().isNotEmpty;
+  void _retry() => setState(
+    () => _post = context.read<PostProvider>().watchPost(widget.postId),
+  );
 
-  void _addComment() {
+  bool get _canSend => !_isSending && _commentController.text.trim().isNotEmpty;
+
+  Future<void> _addComment() async {
     final text = _commentController.text.trim();
-    if (text.isEmpty || _post == null) return;
-    if (text.isEmpty) return;
-    setState(() {
-      _post.comments.add(
+    if (text.isEmpty || _isSending) return;
+    final session = context.read<SessionProvider>().session;
+    if (session == null) {
+      showAppSnackBar(
+        context,
+        message: 'Please sign in again to comment.',
+        isError: true,
+      );
+      return;
+    }
+    final name = context.read<ProfileProvider>().profile?.name ?? '';
+    final posts = context.read<PostProvider>();
+    setState(() => _isSending = true);
+    try {
+      await posts.addComment(
+        widget.postId,
         Comment(
-          id: 'c${DateTime.now().microsecondsSinceEpoch}',
-          author: kCurrentUser.name,
+          // Firestore picks the real id when the comment is saved.
+          id: '',
+          author: name.isEmpty ? 'Student' : name,
+          authorId: session.uid,
           text: text,
         ),
       );
       _commentController.clear();
-    });
+    } catch (_) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          message: 'Could not send your comment. Please try again.',
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSending = false);
+    }
   }
 
   Future<void> _report() async {
@@ -69,18 +118,41 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     }
   }
 
+  Scaffold _message(Widget body) => Scaffold(
+    appBar: AppBar(
+      leading: BackButton(onPressed: _back),
+      title: const Text('Post'),
+    ),
+    body: body,
+  );
+
   @override
-  Widget build(BuildContext context) {
-    final post = _post;
-    if (post == null) {
-      return Scaffold(
-        appBar: AppBar(
-          leading: BackButton(onPressed: _back),
-          title: const Text('Post'),
-        ),
-        body: const Center(child: Text('This post is not available.')),
-      );
-    }
+  Widget build(BuildContext context) => StreamBuilder<Post?>(
+    stream: _post,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return _message(
+          ErrorView(
+            title: 'Could not load this post',
+            message: 'Check your connection and try again.',
+            onRetry: _retry,
+          ),
+        );
+      }
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return _message(const LoadingView(message: 'Loading post…'));
+      }
+      final post = snapshot.data;
+      if (post == null) {
+        return _message(
+          const Center(child: Text('This post is not available.')),
+        );
+      }
+      return _buildPost(post);
+    },
+  );
+
+  Widget _buildPost(Post post) {
     return Scaffold(
       appBar: AppBar(
         leading: BackButton(onPressed: _back),
@@ -113,6 +185,15 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                         style: AppTextStyles.title,
                       ),
                       const SizedBox(height: AppSpacing.sm),
+                      if (post.comments.isEmpty)
+                        Text(
+                          'No comments yet. Be the first to ask something.',
+                          style: AppTextStyles.body.copyWith(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                       for (final comment in post.comments)
                         Padding(
                           padding: const EdgeInsets.only(bottom: AppSpacing.sm),
