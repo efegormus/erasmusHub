@@ -13,6 +13,7 @@ import '../../providers/profile_provider.dart';
 import '../../providers/session_provider.dart';
 import '../../shared/widgets/app_snack_bar.dart';
 import '../../shared/widgets/app_text_field.dart';
+import 'widgets/confirmation_dialog.dart';
 import 'widgets/form_widgets.dart';
 import 'widgets/rating_row.dart';
 
@@ -110,6 +111,12 @@ class _NewPostScreenState extends State<NewPostScreen> {
       context,
       message: 'Post published on the ${university.name} page.',
     );
+    await showConfirmationDialog(
+      context,
+      title: 'Post published',
+      message: 'Your experience is now visible on the ${university.name} page.',
+    );
+    if (!mounted) return;
     if (context.canPop()) {
       context.pop();
     } else {
