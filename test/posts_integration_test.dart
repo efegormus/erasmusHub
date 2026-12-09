@@ -83,21 +83,23 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 1.3;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final post = postById('post1')!;
-      final original = [...post.comments];
-      addTearDown(() {
-        post.comments
-          ..clear()
-          ..addAll(original);
-      });
-      await open(tester, '/posts/post1');
+      final posts = FakePostRepository(placeholderPosts);
+      final before = postById('post1')!.comments.length;
+      await pumpApp(tester, path: '/posts/post1', postRepository: posts);
       await tester.enterText(find.byType(TextField), '   ');
       await tester.testTextInput.receiveAction(TextInputAction.send);
-      expect(post.comments.length, original.length);
+      await tester.pumpAndSettle();
+      expect(posts.posts.first.comments.length, before);
       await tester.enterText(find.byType(TextField), 'Useful information');
       await tester.testTextInput.receiveAction(TextInputAction.send);
       await tester.pumpAndSettle();
-      expect(post.comments.last.text, 'Useful information');
+      final added = posts.posts.first.comments.last;
+      expect(added.text, 'Useful information');
+      expect(added.authorId, 'test-user');
+      expect(find.text('Useful information'), findsOneWidget);
+      expect(find.text('Comments (${before + 1})'), findsOneWidget);
+      // The shared placeholder post itself is left untouched.
+      expect(postById('post1')!.comments.length, before);
       await tester.tap(find.byTooltip('More options'));
       await tester.pumpAndSettle();
       await tapText(tester, 'Report');
@@ -173,6 +175,34 @@ void main() {
     expect(router.state.uri.path, '/profile');
     expect(tester.takeException(), isNull);
   });
+  testWidgets('Post detail shows an error and loads again on retry', (
+    tester,
+  ) async {
+    final posts = FakePostRepository(placeholderPosts)
+      ..watchError = Exception('offline');
+    await pumpApp(tester, path: '/posts/post1', postRepository: posts);
+    expect(find.text('Could not load this post'), findsOneWidget);
+    posts.watchError = null;
+    await tapText(tester, 'Try again');
+    expect(find.text('Great courses, hard housing'), findsOneWidget);
+  });
+
+  testWidgets('Post detail keeps the comment when sending fails', (
+    tester,
+  ) async {
+    final posts = FakePostRepository(placeholderPosts)
+      ..actionError = Exception('denied');
+    await pumpApp(tester, path: '/posts/post1', postRepository: posts);
+    await tester.enterText(find.byType(TextField), 'Is housing hard?');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Could not send your comment. Please try again.'),
+      findsOneWidget,
+    );
+    expect(find.text('Is housing hard?'), findsOneWidget);
+  });
+
   testWidgets('New post requires all ratings and saves through the repository', (
     tester,
   ) async {
@@ -188,6 +218,8 @@ void main() {
     await fillNewPost(tester);
     await tapText(tester, 'Publish');
     expect(find.text('Post published on the TU Delft page.'), findsOneWidget);
+    expect(find.text('Post published'), findsOneWidget);
+    await tapText(tester, 'OK');
     expect(router.state.uri.path, '/universities/tu-delft');
     final saved = posts.posts.single;
     expect(saved.authorId, 'test-user');
@@ -202,7 +234,7 @@ void main() {
     final router = await pumpApp(
       tester,
       path: '/posts/new?universityId=tu-delft',
-      postRepository: _FailingPostRepository(),
+      postRepository: FakePostRepository()..actionError = Exception('denied'),
     );
     await fillNewPost(tester);
     await tapText(tester, 'Publish');
@@ -227,9 +259,4 @@ Future<void> fillNewPost(WidgetTester tester) async {
     await tester.tap(star);
     await tester.pump();
   }
-}
-
-class _FailingPostRepository extends FakePostRepository {
-  @override
-  Future<String> createPost(Post post) async => throw Exception('denied');
 }
