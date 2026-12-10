@@ -7,4 +7,11 @@ abstract interface class PostRepository {
   Future<String> createPost(Post post);
   Future<void> deletePost(String id);
   Future<void> addComment(String postId, Comment comment);
+
+  /// Saves a report about [postId] for moderators to review.
+  Future<void> reportPost({
+    required String postId,
+    required String reporterId,
+    required String reason,
+  });
 }
