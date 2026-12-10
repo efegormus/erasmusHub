@@ -82,6 +82,16 @@ class PostProvider extends ChangeNotifier {
   Future<void> addComment(String postId, Comment comment) =>
       _repository.addComment(postId, comment);
 
+  Future<void> reportPost({
+    required String postId,
+    required String reporterId,
+    required String reason,
+  }) => _repository.reportPost(
+    postId: postId,
+    reporterId: reporterId,
+    reason: reason,
+  );
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }

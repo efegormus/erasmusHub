@@ -6,7 +6,8 @@ import '../models/comment.dart';
 import '../models/post.dart';
 import 'repositories/post_repository.dart';
 
-/// Posts live in posts/{id}; comments in posts/{id}/comments/{commentId}.
+/// Posts live in posts/{id}; comments in posts/{id}/comments/{commentId};
+/// reports in reports/{reportId}.
 class FirestorePostRepository implements PostRepository {
   const FirestorePostRepository(this._db);
   final FirebaseFirestore _db;
@@ -119,4 +120,18 @@ class FirestorePostRepository implements PostRepository {
         ...comment.toMap(),
         'createdAt': FieldValue.serverTimestamp(),
       });
+
+  /// The rules only let a signed-in user create a report as themselves;
+  /// nobody can read reports from the app.
+  @override
+  Future<void> reportPost({
+    required String postId,
+    required String reporterId,
+    required String reason,
+  }) => _db.collection('reports').add({
+    'postId': postId,
+    'reporterId': reporterId,
+    'reason': reason,
+    'createdAt': FieldValue.serverTimestamp(),
+  });
 }

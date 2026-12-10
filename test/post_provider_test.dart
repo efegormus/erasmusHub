@@ -35,6 +35,13 @@ class _FakePostRepository implements PostRepository {
   @override
   Future<void> addComment(String postId, Comment comment) async =>
       addedComment = (postId, comment);
+
+  @override
+  Future<void> reportPost({
+    required String postId,
+    required String reporterId,
+    required String reason,
+  }) async {}
 }
 
 Post _post(String id) => Post(

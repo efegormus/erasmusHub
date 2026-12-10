@@ -8,12 +8,14 @@ import 'package:erasmus_hub/services/repositories/post_repository.dart';
 /// In-memory PostRepository for post and University detail tests.
 /// Streams emit the current list and again after every change, like
 /// Firestore snapshots. [watchError] makes watchPosts and watchPost fail;
-/// [actionError] makes createPost, deletePost and addComment fail.
+/// [actionError] makes createPost, deletePost, addComment and reportPost
+/// fail. Saved reports are kept in [reports].
 class FakePostRepository implements PostRepository {
   FakePostRepository([List<Post> initial = const []])
     : posts = List.of(initial);
 
   final List<Post> posts;
+  final List<({String postId, String reporterId, String reason})> reports = [];
   Object? watchError;
   Object? actionError;
   final _changes = StreamController<void>.broadcast(sync: true);
@@ -96,6 +98,16 @@ class FakePostRepository implements PostRepository {
       comments: [...old.comments, comment],
     );
     _changes.add(null);
+  }
+
+  @override
+  Future<void> reportPost({
+    required String postId,
+    required String reporterId,
+    required String reason,
+  }) async {
+    _check();
+    reports.add((postId: postId, reporterId: reporterId, reason: reason));
   }
 }
 
