@@ -104,7 +104,19 @@ void main() {
       final added = posts.posts.first.comments.last;
       expect(added.text, 'Useful information');
       expect(added.authorId, 'test-user');
+      // On this small screen the list is long, so scroll to each part.
+      final list = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.text('Useful information'),
+        200,
+        scrollable: list,
+      );
       expect(find.text('Useful information'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Comments (${before + 1})'),
+        -200,
+        scrollable: list,
+      );
       expect(find.text('Comments (${before + 1})'), findsOneWidget);
       // The shared placeholder post itself is left untouched.
       expect(postById('post1')!.comments.length, before);
