@@ -107,6 +107,8 @@ class _NewPostScreenState extends State<NewPostScreen> {
       return;
     }
     if (!mounted) return;
+    // Stop the spinner so it does not keep running behind the dialog.
+    setState(() => _isPublishing = false);
     showAppSnackBar(
       context,
       message: 'Post published on the ${university.name} page.',
