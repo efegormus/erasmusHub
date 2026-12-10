@@ -103,10 +103,35 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   Future<void> _report() async {
     final reason = await showReportDialog(context);
     if (reason == null || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Thanks. Moderators will review this post.'),
-      ),
+    final session = context.read<SessionProvider>().session;
+    if (session == null) {
+      showAppSnackBar(
+        context,
+        message: 'Please sign in again to report.',
+        isError: true,
+      );
+      return;
+    }
+    try {
+      await context.read<PostProvider>().reportPost(
+        postId: widget.postId,
+        reporterId: session.uid,
+        reason: reason,
+      );
+    } catch (_) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          message: 'Could not send your report. Please try again.',
+          isError: true,
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    showAppSnackBar(
+      context,
+      message: 'Thanks. Moderators will review this post.',
     );
   }
 
