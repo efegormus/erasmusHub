@@ -131,9 +131,30 @@ void main() {
         find.text('Thanks. Moderators will review this post.'),
         findsOneWidget,
       );
+      expect(posts.reports.single, (
+        postId: 'post1',
+        reporterId: 'test-user',
+        reason: 'Spam',
+      ));
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('Report shows an error when saving fails', (tester) async {
+    final posts = FakePostRepository(placeholderPosts);
+    await pumpApp(tester, path: '/posts/post1', postRepository: posts);
+    posts.actionError = Exception('denied');
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Report');
+    await tapText(tester, 'Inaccurate');
+    await tapText(tester, 'Report');
+    expect(
+      find.text('Could not send your report. Please try again.'),
+      findsOneWidget,
+    );
+    expect(posts.reports, isEmpty);
+  });
 
   testWidgets(
     'Adding then editing exchange updates profile once and preserves status',
