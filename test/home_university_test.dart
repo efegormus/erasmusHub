@@ -106,6 +106,7 @@ Future<GoRouter> openScreens(
   return pumpApp(
     tester,
     router: router,
+    path: path,
     universityRepository: repository ?? FakeUniversityRepository(_universities),
     postRepository: posts ?? FakePostRepository(_posts()),
     settle: settle,

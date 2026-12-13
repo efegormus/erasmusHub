@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:erasmus_hub/core/data/profile_data.dart';
+
+import '../fixtures/profile_data.dart';
+
 import 'package:erasmus_hub/services/firebase_services.dart';
 import 'package:erasmus_hub/models/exchange_experience.dart';
 import 'package:erasmus_hub/models/user_profile.dart';
@@ -169,10 +171,7 @@ class FakeProfileRepository implements ProfileRepository {
   }
 
   @override
-  Future<void> saveExperience(
-    String uid,
-    ExchangeExperience experience,
-  ) async {
+  Future<void> saveExperience(String uid, ExchangeExperience experience) async {
     final error = saveError;
     if (error != null) throw error;
     final current = _profile;

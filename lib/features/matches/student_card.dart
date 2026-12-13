@@ -70,7 +70,9 @@ class StudentCard extends StatelessWidget {
                       ],
                     ),
                     Text(
-                      '${student.department} · ${student.homeUniversity}',
+                      student.homeUniversity.isEmpty
+                          ? student.department
+                          : '${student.department} · ${student.homeUniversity}',
                       style: secondary,
                     ),
                     Text(student.term, style: secondary),

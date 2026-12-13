@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/data/posts_data.dart';
-import '../../core/data/profile_data.dart';
-import '../../core/data/student_data.dart';
+import 'package:provider/provider.dart';
+
+import '../../models/university.dart';
+import '../../providers/profile_provider.dart';
+import '../../providers/session_provider.dart';
+import '../../shared/widgets/loading_view.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/student.dart';
+import '../../models/post.dart';
+import '../../shared/widgets/error_view.dart';
 import '../../models/user_profile.dart';
 import 'student_card.dart';
 
@@ -21,25 +26,8 @@ class MatchesScreen extends StatefulWidget {
 }
 
 class _MatchesScreenState extends State<MatchesScreen> {
-  static final _universities = [
-    for (final university in kHostUniversities) university.name,
-  ];
-  static final _departments = {
-    kCurrentUser.major,
-    for (final student in kPlaceholderStudents) student.department,
-  }.toList()..sort();
-
-  String _university = _universities.first;
-  String _department = kCurrentUser.major;
-
-  List<Student> get _matches => kPlaceholderStudents
-      .where(
-        (s) =>
-            s.status == ExchangeStatus.returned &&
-            s.hostUniversity == _university &&
-            s.department == _department,
-      )
-      .toList();
+  String? _selectedUniversity;
+  String? _selectedDepartment;
 
   void _showContact(String label, String value) {
     ScaffoldMessenger.of(context)
@@ -49,7 +37,42 @@ class _MatchesScreenState extends State<MatchesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final students = _matches;
+    final directory = context.watch<List<Student>?>();
+    final hosts = context.watch<List<University>?>();
+    final uid = context.watch<SessionProvider>().session?.uid;
+    final major = context.watch<ProfileProvider>().profile?.major ?? '';
+    if (directory == null &&
+        context.watch<AsyncSnapshot<List<Post>>>().hasError) {
+      return const Scaffold(body: ErrorView(title: 'Could not load matches'));
+    }
+    if (directory == null || hosts == null) {
+      return const Scaffold(body: LoadingView());
+    }
+    final universities = {
+      for (final u in hosts) u.name,
+      for (final s in directory) s.hostUniversity,
+    }.toList()..sort();
+    final departments = {
+      if (major.isNotEmpty) major,
+      for (final s in directory) s.department,
+    }.toList()..sort();
+    final university = universities.contains(_selectedUniversity)
+        ? _selectedUniversity!
+        : directory.firstOrNull?.hostUniversity ?? universities.firstOrNull;
+    final department = departments.contains(_selectedDepartment)
+        ? _selectedDepartment!
+        : major.isNotEmpty
+        ? major
+        : departments.firstOrNull;
+    final students = directory
+        .where(
+          (s) =>
+              s.id != uid &&
+              s.status == ExchangeStatus.returned &&
+              s.hostUniversity == university &&
+              s.department == department,
+        )
+        .toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Matches')),
       body: SafeArea(
@@ -61,19 +84,23 @@ class _MatchesScreenState extends State<MatchesScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _picker(
-                      label: 'Host university',
-                      value: _university,
-                      options: _universities,
-                      onChanged: (v) => setState(() => _university = v),
-                    ),
+                    if (university != null)
+                      _picker(
+                        label: 'Host university',
+                        value: university,
+                        options: universities,
+                        onChanged: (v) =>
+                            setState(() => _selectedUniversity = v),
+                      ),
                     const SizedBox(height: AppSpacing.md),
-                    _picker(
-                      label: 'Department',
-                      value: _department,
-                      options: _departments,
-                      onChanged: (v) => setState(() => _department = v),
-                    ),
+                    if (department != null)
+                      _picker(
+                        label: 'Department',
+                        value: department,
+                        options: departments,
+                        onChanged: (v) =>
+                            setState(() => _selectedDepartment = v),
+                      ),
                   ],
                 ),
               ),
@@ -127,18 +154,19 @@ class _MatchesScreenState extends State<MatchesScreen> {
                   ),
                 ),
               ),
-              SliverPadding(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                sliver: SliverToBoxAdapter(
-                  child: Text(
-                    'Contact links are visible to signed-in students only.',
-                    style: AppTextStyles.label.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w400,
+              if (students.any((s) => s.hasContacts))
+                SliverPadding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  sliver: SliverToBoxAdapter(
+                    child: Text(
+                      'Contact links are visible to signed-in students only.',
+                      style: AppTextStyles.label.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w400,
+                      ),
                     ),
                   ),
                 ),
-              ),
             ],
           ],
         ),

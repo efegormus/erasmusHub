@@ -1,3 +1,13 @@
+import '../features/places/places_store.dart';
+import '../models/university.dart';
+import '../models/student.dart';
+import '../models/place.dart';
+import '../models/post.dart';
+
+import 'dart:async';
+
+import '../models/user_profile.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -30,6 +40,8 @@ class AppProviders extends StatelessWidget {
     this.profileRepository,
     this.preferencesService,
     this.linkLauncher,
+    this.initialPlaces = const [],
+    this.matchStudents,
     this.universityRepository,
     this.postRepository,
   });
@@ -39,6 +51,8 @@ class AppProviders extends StatelessWidget {
   final AuthRepository? authRepository;
   final ProfileRepository? profileRepository;
   final PreferencesService? preferencesService;
+  final List<Place> initialPlaces;
+  final List<Student>? matchStudents;
   final LinkLauncher? linkLauncher;
   final UniversityRepository? universityRepository;
   final PostRepository? postRepository;
@@ -89,6 +103,34 @@ class AppProviders extends StatelessWidget {
             postRepository ??
             FirestorePostRepository(context.read<FirebaseFirestore>()),
       ),
+      StreamProvider<List<University>?>(
+        initialData: null,
+        create: (context) => _whileSignedIn(
+          context.read<SessionProvider>(),
+          context.read<UniversityRepository>().watchUniversities,
+        ),
+        catchError: (_, _) => const [],
+      ),
+      ChangeNotifierProxyProvider<SessionProvider, PlacesStore>(
+        create: (_) => PlacesStore(initialPlaces),
+        update: (_, session, store) => store!..bind(session.session?.uid),
+      ),
+      StreamProvider<AsyncSnapshot<List<Post>>>(
+        initialData: const AsyncSnapshot.waiting(),
+        create: (context) => _whileSignedIn<Post>(
+          context.read<SessionProvider>(),
+          context.read<PostRepository>().watchPosts,
+        ).map((posts) => AsyncSnapshot.withData(ConnectionState.active, posts)),
+        catchError: (_, error) => AsyncSnapshot.withError(
+          ConnectionState.active,
+          error ?? StateError('Post stream failed'),
+        ),
+      ),
+      ProxyProvider<AsyncSnapshot<List<Post>>, List<Student>?>(
+        update: (_, snapshot, _) =>
+            matchStudents ??
+            (snapshot.hasData ? returnedAuthors(snapshot.requireData) : null),
+      ),
       ChangeNotifierProxyProvider<SessionProvider, PostProvider>(
         // bind restarts the My posts listener when the account changes.
         create: (context) => PostProvider(context.read<PostRepository>()),
@@ -108,3 +150,61 @@ class AppProviders extends StatelessWidget {
     child: child,
   );
 }
+
+/// Only self-declared returnees who opted in through a published post.
+/// Never read another student's private profile or contact fields.
+List<Student> returnedAuthors(List<Post> posts) {
+  final result = <Student>[];
+  final seen = <(String, String, String)>{};
+  for (final post in posts) {
+    final uid = post.authorId;
+    if (!post.showInMatches ||
+        uid == null ||
+        uid.isEmpty ||
+        post.author.trim().isEmpty ||
+        post.major.trim().isEmpty ||
+        !seen.add((uid, post.universityId, post.major))) {
+      continue;
+    }
+    result.add(
+      Student(
+        id: uid,
+        name: post.author,
+        homeUniversity: '',
+        department: post.major,
+        hostUniversity: post.universityName,
+        term: post.term,
+        status: ExchangeStatus.returned,
+      ),
+    );
+  }
+  return result;
+}
+
+/// Stop shared directory listeners at logout and reconnect for the next UID.
+Stream<List<T>> _whileSignedIn<T>(
+  SessionProvider session,
+  Stream<List<T>> Function() watch,
+) => Stream.multi((output) {
+  StreamSubscription<List<T>>? active;
+  String? uid;
+  void refresh() {
+    final next = session.session?.uid;
+    if (next == uid) return;
+    uid = next;
+    unawaited(active?.cancel());
+    active = null;
+    if (uid == null) {
+      output.add(<T>[]);
+    } else {
+      active = watch().listen(output.add, onError: output.addError);
+    }
+  }
+
+  session.addListener(refresh);
+  refresh();
+  output.onCancel = () async {
+    session.removeListener(refresh);
+    await active?.cancel();
+  };
+});

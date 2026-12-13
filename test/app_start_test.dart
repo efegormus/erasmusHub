@@ -1,5 +1,7 @@
 import 'package:erasmus_hub/app.dart';
-import 'package:erasmus_hub/core/data/posts_data.dart';
+
+import 'fixtures/posts_data.dart';
+
 import 'package:erasmus_hub/providers/app_providers.dart';
 import 'package:erasmus_hub/services/repositories/auth_repository.dart';
 import 'package:flutter/widgets.dart';
