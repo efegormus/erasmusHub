@@ -156,8 +156,8 @@ screen tests.
 ## Project status
 
 Step 3 integrates Firebase services and provider-backed screens. The feature
-list above describes the project scope. Places and Matches are still local
-features pending shared backend integration.
+list above describes the project scope. Places are stored locally for the current
+session. Profile documents remain private.
 
 ## 📚 Course Information
 
