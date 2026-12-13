@@ -3,7 +3,9 @@ import 'package:go_router/go_router.dart';
 
 import 'package:provider/provider.dart';
 
+import '../../models/post.dart';
 import '../../providers/post_provider.dart';
+import '../../shared/widgets/app_snack_bar.dart';
 import '../../shared/widgets/loading_view.dart';
 import '../../shared/widgets/error_view.dart';
 import '../../core/router/app_routes.dart';
@@ -12,6 +14,48 @@ import '../../core/theme/app_spacing.dart';
 /// Shows posts created by the currently signed-in profile.
 class MyPostsScreen extends StatelessWidget {
   const MyPostsScreen({super.key});
+
+  /// Asks first, then deletes the post with its comments.
+  Future<void> _delete(BuildContext context, Post post) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete this post?'),
+        content: const Text(
+          'The post and its comments will be removed. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await context.read<PostProvider>().deletePost(post.id);
+    } catch (_) {
+      if (context.mounted) {
+        showAppSnackBar(
+          context,
+          message: 'Could not delete your post. Please try again.',
+          isError: true,
+        );
+      }
+      return;
+    }
+    if (context.mounted) {
+      showAppSnackBar(context, message: 'Post deleted.');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +95,11 @@ class MyPostsScreen extends StatelessWidget {
                           ),
                           isThreeLine: true,
                           onTap: () => context.push(AppRoutes.post(post.id)),
+                          trailing: IconButton(
+                            tooltip: 'Delete post',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () => _delete(context, post),
+                          ),
                         ),
                       );
                     },
