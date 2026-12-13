@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/data/place_data.dart';
-import '../../core/data/profile_data.dart';
+import 'package:provider/provider.dart';
+
+import '../../models/university.dart';
+import '../../shared/widgets/loading_view.dart';
+import '../../providers/profile_provider.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -56,10 +59,10 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
       city: _city!,
       category: _category!,
       rating: _rating.toDouble(),
-      addedBy: kCurrentUser.name,
+      addedBy: context.read<ProfileProvider>().profile?.name ?? '',
       comment: _comment.text.trim(),
     );
-    placesStore.add(place);
+    context.read<PlacesStore>().add(place);
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -84,6 +87,9 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final hosts = context.watch<List<University>?>();
+    if (hosts == null) return const Scaffold(body: LoadingView());
+    final cities = {for (final u in hosts) u.city, ?_city}.toList()..sort();
     final errorStyle = TextStyle(
       color: Theme.of(context).colorScheme.error,
       fontSize: 12,
@@ -122,7 +128,7 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
                       isExpanded: true,
                       decoration: _dropdownDecoration('Select city'),
                       items: [
-                        for (final city in kPlaceCities)
+                        for (final city in cities)
                           DropdownMenuItem(value: city, child: Text(city)),
                       ],
                       onChanged: (value) => setState(() => _city = value),

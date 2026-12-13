@@ -1,95 +1,7 @@
-import '../../models/comment.dart';
-import '../../models/exchange_experience.dart';
-import '../../models/post.dart';
+import 'package:erasmus_hub/models/comment.dart';
+import 'package:erasmus_hub/models/exchange_experience.dart';
+import 'package:erasmus_hub/models/post.dart';
 
-/// A host university choice for the post and exchange forms.
-/// Temporary list until the shared University model is on `main`.
-class HostUniversity {
-  const HostUniversity({
-    required this.id,
-    required this.name,
-    required this.city,
-    required this.country,
-  });
-
-  final String id;
-  final String name;
-  final String city;
-  final String country;
-}
-
-const List<HostUniversity> kHostUniversities = [
-  HostUniversity(
-    id: 'tu-delft',
-    name: 'TU Delft',
-    city: 'Delft',
-    country: 'Netherlands',
-  ),
-  HostUniversity(
-    id: 'uppsala',
-    name: 'Uppsala University',
-    city: 'Uppsala',
-    country: 'Sweden',
-  ),
-  HostUniversity(
-    id: 'polimi',
-    name: 'Politecnico di Milano',
-    city: 'Milan',
-    country: 'Italy',
-  ),
-  HostUniversity(
-    id: 'vienna',
-    name: 'University of Vienna',
-    city: 'Vienna',
-    country: 'Austria',
-  ),
-  HostUniversity(
-    id: 'lund',
-    name: 'Lund University',
-    city: 'Lund',
-    country: 'Sweden',
-  ),
-  HostUniversity(
-    id: 'ku-leuven',
-    name: 'KU Leuven',
-    city: 'Leuven',
-    country: 'Belgium',
-  ),
-  HostUniversity(
-    id: 'tum',
-    name: 'Technical University of Munich',
-    city: 'Munich',
-    country: 'Germany',
-  ),
-  HostUniversity(
-    id: 'barcelona',
-    name: 'University of Barcelona',
-    city: 'Barcelona',
-    country: 'Spain',
-  ),
-];
-
-const List<String> kTerms = [
-  'Spring 2027',
-  'Fall 2027',
-  'Spring 2026',
-  'Fall 2026',
-  'Spring 2025',
-  'Fall 2025',
-  'Spring 2024',
-  'Fall 2024',
-  'Spring 2023',
-  'Fall 2023',
-];
-
-HostUniversity? hostUniversityById(String? id) {
-  for (final university in kHostUniversities) {
-    if (university.id == id) return university;
-  }
-  return null;
-}
-
-/// Shared mutable list: New post inserts here, the detail screen reads it.
 final List<Post> placeholderPosts = [
   Post(
     id: 'post1',
@@ -204,7 +116,6 @@ final List<Post> placeholderPosts = [
   ),
 ];
 
-/// 'preview' is the link used by the University detail placeholder.
 Post? postById(String id) {
   for (final post in placeholderPosts) {
     if (post.id == id) return post;

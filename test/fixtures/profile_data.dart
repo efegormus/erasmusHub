@@ -1,8 +1,6 @@
-import '../../models/exchange_experience.dart';
-import '../../models/user_profile.dart';
+import 'package:erasmus_hub/models/exchange_experience.dart';
+import 'package:erasmus_hub/models/user_profile.dart';
 
-/// Placeholder data owned by Onur (profile / sign-up screens).
-/// Own file on purpose, so it never conflicts with placeholder_data.dart.
 const List<ExchangeExperience> kPlaceholderExperiences = [
   ExchangeExperience(
     id: 'exp1',

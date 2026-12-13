@@ -1,10 +1,6 @@
-import '../../models/student.dart';
-import '../../models/user_profile.dart';
+import 'package:erasmus_hub/models/student.dart';
+import 'package:erasmus_hub/models/user_profile.dart';
 
-/// Placeholder data owned by Rümeysa (Matches screen).
-/// Own file on purpose, so it never conflicts with placeholder_data.dart.
-/// Host universities match kHostUniversities in posts_data.dart; Lund has
-/// no returned student on purpose to show the empty state.
 const List<Student> kPlaceholderStudents = [
   Student(
     id: 's1',

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/data/place_data.dart';
+import 'package:provider/provider.dart';
+
+import '../../models/university.dart';
+import '../../shared/widgets/loading_view.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -19,12 +22,13 @@ class PlacesScreen extends StatefulWidget {
 }
 
 class _PlacesScreenState extends State<PlacesScreen> {
-  String _city = kPlaceCities.first;
+  String _city = "";
 
   /// null means "All".
   PlaceCategory? _category;
 
   void _remove(Place place) {
+    final placesStore = context.read<PlacesStore>();
     final index = placesStore.remove(place);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -35,7 +39,9 @@ class _PlacesScreenState extends State<PlacesScreen> {
           duration: const Duration(seconds: 4),
           action: SnackBarAction(
             label: 'Undo',
-            onPressed: () => placesStore.insert(index, place),
+            onPressed: () {
+              if (mounted) placesStore.insert(index, place);
+            },
           ),
         ),
       );
@@ -54,6 +60,21 @@ class _PlacesScreenState extends State<PlacesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final hosts = context.watch<List<University>?>();
+    if (hosts == null) return const Scaffold(body: LoadingView());
+    final placesStore = context.read<PlacesStore>();
+    final cities = {
+      for (final u in hosts) u.city,
+      for (final p in placesStore.value) p.city,
+    }.toList()..sort();
+    if (cities.isEmpty) {
+      return const Scaffold(
+        body: Center(child: Text('No university cities available.')),
+      );
+    }
+    if (!cities.contains(_city)) {
+      _city = placesStore.value.firstOrNull?.city ?? cities.first;
+    }
     return ValueListenableBuilder<List<Place>>(
       valueListenable: placesStore,
       builder: (context, places, _) {
@@ -76,7 +97,7 @@ class _PlacesScreenState extends State<PlacesScreen> {
           body: SafeArea(
             child: CustomScrollView(
               slivers: [
-                SliverToBoxAdapter(child: _filters()),
+                SliverToBoxAdapter(child: _filters(cities)),
                 if (visible.isEmpty)
                   SliverFillRemaining(
                     hasScrollBody: false,
@@ -119,7 +140,7 @@ class _PlacesScreenState extends State<PlacesScreen> {
     );
   }
 
-  Widget _filters() {
+  Widget _filters(List<String> cities) {
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
@@ -136,7 +157,7 @@ class _PlacesScreenState extends State<PlacesScreen> {
               ),
             ),
             items: [
-              for (final city in kPlaceCities)
+              for (final city in cities)
                 DropdownMenuItem(value: city, child: Text(city)),
             ],
             onChanged: (city) {

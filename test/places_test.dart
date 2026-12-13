@@ -1,4 +1,8 @@
-import 'package:erasmus_hub/core/data/place_data.dart';
+import 'package:provider/provider.dart';
+import 'package:erasmus_hub/features/places/places_screen.dart';
+
+import 'fixtures/place_data.dart';
+
 import 'package:erasmus_hub/features/places/places_store.dart';
 import 'package:erasmus_hub/models/place.dart';
 import 'package:flutter/material.dart';
@@ -7,8 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/pump_app.dart';
 
 void main() {
-  setUp(placesStore.reset);
-
   void largePhone(WidgetTester tester) {
     tester.view.physicalSize = const Size(430, 932);
     tester.view.devicePixelRatio = 1;
@@ -57,7 +59,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Oude Kerk'), findsNothing);
     expect(find.text('No Sights places rated in Delft yet.'), findsOneWidget);
-    expect(placesStore.value.length, kPlaceholderPlaces.length - 1);
+    expect(
+      tester
+          .element(find.byType(PlacesScreen))
+          .read<PlacesStore>()
+          .value
+          .length,
+      kPlaceholderPlaces.length - 1,
+    );
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
@@ -130,6 +139,14 @@ void main() {
     expect(router.state.uri.path, '/places');
     expect(find.text('Fika Corner'), findsOneWidget);
     expect(find.text('Café · Uppsala'), findsWidgets);
-    expect(placesStore.value.first.comment, 'Cinnamon buns');
+    expect(
+      tester
+          .element(find.byType(PlacesScreen))
+          .read<PlacesStore>()
+          .value
+          .first
+          .comment,
+      'Cinnamon buns',
+    );
   });
 }

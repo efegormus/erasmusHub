@@ -1,12 +1,17 @@
 import 'package:flutter/foundation.dart';
 
-import '../../core/data/place_data.dart';
 import '../../models/place.dart';
 
 /// In-memory list of places shared by the Places and Add place screens.
-/// Placeholder until Firebase arrives in Step 3.
+/// Each session owns a fresh store.
 class PlacesStore extends ValueNotifier<List<Place>> {
-  PlacesStore() : super(List.of(kPlaceholderPlaces));
+  PlacesStore([List<Place> initial = const []]) : super(List.of(initial));
+
+  String? _uid;
+  void bind(String? uid) {
+    if (_uid != null && _uid != uid) value = [];
+    _uid = uid;
+  }
 
   void add(Place place) => value = [place, ...value];
 
@@ -19,9 +24,4 @@ class PlacesStore extends ValueNotifier<List<Place>> {
 
   void insert(int index, Place place) =>
       value = [...value]..insert(index.clamp(0, value.length), place);
-
-  /// Restores the placeholder data (used by tests).
-  void reset() => value = List.of(kPlaceholderPlaces);
 }
-
-final placesStore = PlacesStore();

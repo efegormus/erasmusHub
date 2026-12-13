@@ -1,4 +1,3 @@
-import 'package:erasmus_hub/features/places/places_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -7,8 +6,6 @@ import 'support/pump_app.dart';
 /// Small (360×640, also 320×568 with large text) and large (430×932) portrait
 /// phones must render these screens without overflow errors.
 void main() {
-  setUp(placesStore.reset);
-
   const screens = [
     '/places',
     '/places/new',

@@ -1,15 +1,5 @@
-import '../../models/place.dart';
-import 'posts_data.dart';
+import 'package:erasmus_hub/models/place.dart';
 
-/// Cities offered in the Places and Add place city pickers.
-final List<String> kPlaceCities = [
-  for (final university in kHostUniversities) university.city,
-];
-
-/// Placeholder data owned by Rümeysa (Places / Add place screens).
-/// Own file on purpose, so it never conflicts with placeholder_data.dart.
-/// Cities match the host universities in posts_data.dart; Lund is left
-/// empty on purpose to show the empty state.
 const List<Place> kPlaceholderPlaces = [
   Place(
     id: 'p1',

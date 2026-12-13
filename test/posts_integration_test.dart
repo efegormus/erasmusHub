@@ -1,9 +1,8 @@
-import 'package:erasmus_hub/core/data/posts_data.dart';
-import 'package:erasmus_hub/core/data/profile_data.dart';
+import 'fixtures/posts_data.dart';
+
 import 'package:erasmus_hub/features/posts/add_exchange_screen.dart';
 import 'package:erasmus_hub/features/posts/new_post_screen.dart';
 import 'package:erasmus_hub/features/posts/post_detail_screen.dart';
-import 'package:erasmus_hub/features/profile/profile_store.dart';
 import 'package:erasmus_hub/models/exchange_experience.dart';
 import 'package:erasmus_hub/models/post.dart';
 import 'package:erasmus_hub/services/repositories/auth_repository.dart';
@@ -66,7 +65,6 @@ Future<void> chooseUniversity(WidgetTester tester, String name) async {
 }
 
 void main() {
-  setUp(() => profileStore.update(kCurrentUser));
   testWidgets(
     'Real detail route receives ID; missing post recovers; new is not an ID',
     (tester) async {

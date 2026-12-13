@@ -88,6 +88,7 @@ class FakePostRepository implements PostRepository {
       title: old.title,
       author: old.author,
       authorId: old.authorId,
+      showInMatches: old.showInMatches,
       term: old.term,
       major: old.major,
       program: old.program,

@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/data/university_data.dart';
+import '../../models/post.dart';
+import 'university_ratings.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -52,13 +53,13 @@ class _HomeScreenState extends State<HomeScreen> {
   List<String> get _cities =>
       _loaded.map((u) => u.city).toSet().toList()..sort();
 
-  List<University> get _results {
+  List<University> _results(Map<String, double?> averages) {
     final results = _loaded
         .where((u) => _city == null || u.city == _city)
         .toList();
     if (_topRated) {
       // Universities without reviews go to the end.
-      double score(University u) => overallAverage(u.id) ?? -1;
+      double score(University u) => averages[u.id] ?? -1;
       results.sort((a, b) => score(b).compareTo(score(a)));
     }
     return results;
@@ -96,8 +97,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final snapshot = context.watch<AsyncSnapshot<List<Post>>>();
+    final groups = <String, List<Post>>{};
+    for (final post in snapshot.data ?? const <Post>[]) {
+      (groups[post.universityId] ??= []).add(post);
+    }
+    final averages = groups.map(
+      (id, posts) => MapEntry(id, overallAverageOf(posts)),
+    );
+    final available = snapshot.hasData;
     final universities = context.watch<UniversityProvider>();
-    final results = _results;
+    final results = _results(averages);
     final query = _search.text.trim();
     return Scaffold(
       body: SafeArea(
@@ -156,6 +166,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     return UniversityCard(
                       key: ValueKey(university.id),
                       university: university,
+                      average: averages[university.id],
+                      postCount: available
+                          ? (groups[university.id]?.length ?? 0)
+                          : null,
                       onTap: () => _openUniversity(university.id),
                     );
                   },
@@ -213,7 +227,11 @@ class _HomeScreenState extends State<HomeScreen> {
             label: 'Country',
             allLabel: 'All countries',
             value: context.watch<UniversityProvider>().country,
-            options: kUniversityCountries,
+            options: {
+              for (final u in context.watch<List<University>?>() ?? _loaded)
+                u.country,
+              ?context.read<UniversityProvider>().country,
+            }.toList()..sort(),
             onChanged: _selectCountry,
           ),
           DropdownFilterChip(

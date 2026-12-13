@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:erasmus_hub/core/data/university_data.dart';
+import '../fixtures/university_data.dart';
+
 import 'package:erasmus_hub/models/university.dart';
 import 'package:erasmus_hub/services/firestore_university_repository.dart';
 import 'package:erasmus_hub/services/repositories/university_repository.dart';

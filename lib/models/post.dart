@@ -25,6 +25,7 @@ class Post {
     required this.title,
     required this.author,
     this.authorId,
+    this.showInMatches = false,
     required this.term,
     required this.major,
     required this.program,
@@ -43,6 +44,7 @@ class Post {
 
   /// Stable account identifier used to filter the current user's posts.
   final String? authorId;
+  final bool showInMatches;
 
   /// e.g. "Fall 2025"
   final String term;
@@ -94,6 +96,7 @@ class Post {
       universityName: text('universityName'),
       title: text('title'),
       author: text('author'),
+      showInMatches: map['showInMatches'] == true,
       authorId: authorId is String ? authorId : null,
       term: text('term'),
       major: text('major'),
@@ -118,6 +121,7 @@ class Post {
     'title': title,
     'author': author,
     'authorId': authorId,
+    if (showInMatches) 'showInMatches': true,
     'term': term,
     'major': major,
     'program': program.name,

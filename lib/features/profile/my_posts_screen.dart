@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/data/posts_data.dart';
+import 'package:provider/provider.dart';
+
+import '../../providers/post_provider.dart';
+import '../../shared/widgets/loading_view.dart';
+import '../../shared/widgets/error_view.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
-import '../../features/profile/profile_store.dart';
 
 /// Shows posts created by the currently signed-in profile.
 class MyPostsScreen extends StatelessWidget {
@@ -12,11 +15,8 @@ class MyPostsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final profile = profileStore.value;
-    final posts = placeholderPosts
-        .where((post) => post.authorId == profile.id)
-        .toList(growable: false);
-
+    final provider = context.watch<PostProvider>();
+    final posts = provider.myPosts;
     return Scaffold(
       appBar: AppBar(title: const Text('My posts')),
       body: SafeArea(
@@ -24,7 +24,14 @@ class MyPostsScreen extends StatelessWidget {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
-            child: posts.isEmpty
+            child: provider.isLoading
+                ? const LoadingView()
+                : provider.error != null
+                ? ErrorView(
+                    title: "Could not load your posts",
+                    onRetry: provider.retry,
+                  )
+                : posts.isEmpty
                 ? const Center(
                     child: Text('You have not published any posts yet.'),
                   )
@@ -40,8 +47,7 @@ class MyPostsScreen extends StatelessWidget {
                           title: Text(post.title),
                           subtitle: Text(
                             '${post.universityName} · ${post.term}\n'
-                            '${post.program.label} · '
-                            '${post.comments.length} comments',
+                            '${post.program.label}',
                           ),
                           isThreeLine: true,
                           onTap: () => context.push(AppRoutes.post(post.id)),

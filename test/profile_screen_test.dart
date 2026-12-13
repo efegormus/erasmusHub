@@ -1,6 +1,6 @@
-import 'package:erasmus_hub/core/data/profile_data.dart';
+import 'fixtures/profile_data.dart';
+
 import 'package:erasmus_hub/core/router/app_routes.dart';
-import 'package:erasmus_hub/features/profile/profile_store.dart';
 import 'package:erasmus_hub/services/repositories/auth_repository.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -52,8 +52,6 @@ Future<void> openEdit(WidgetTester tester) async {
 }
 
 void main() {
-  setUp(() => profileStore.update(kCurrentUser));
-
   for (final size in const [Size(320, 568), Size(360, 640), Size(430, 932)]) {
     testWidgets('Profile and Edit profile do not overflow at $size', (
       tester,

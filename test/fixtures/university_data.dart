@@ -1,11 +1,5 @@
-import '../../models/post.dart';
-import '../../models/university.dart';
-import '../../features/home/university_ratings.dart';
-import 'posts_data.dart';
+import 'package:erasmus_hub/models/university.dart';
 
-/// Placeholder data owned by Mehmet (Home, University detail, Add university).
-/// Own file on purpose, so it never conflicts with placeholder_data.dart.
-/// IDs match the host university IDs used by the post screens.
 final List<University> placeholderUniversities = [
   const University(
     id: 'vienna',
@@ -64,44 +58,3 @@ final List<University> placeholderUniversities = [
     imageUrl: 'https://picsum.photos/seed/erasmushub-barcelona/800/400',
   ),
 ];
-
-/// Countries offered in the Add university form.
-const List<String> kUniversityCountries = [
-  'Australia',
-  'Austria',
-  'Belgium',
-  'Canada',
-  'China',
-  'Czechia',
-  'Denmark',
-  'Finland',
-  'France',
-  'Germany',
-  'Hong Kong',
-  'Hungary',
-  'Ireland',
-  'Italy',
-  'Japan',
-  'Netherlands',
-  'Norway',
-  'Poland',
-  'Portugal',
-  'Singapore',
-  'South Korea',
-  'Spain',
-  'Sweden',
-  'Switzerland',
-  'Turkey',
-  'United Kingdom',
-  'United States',
-];
-
-/// Posts about one university, newest first (same order as placeholderPosts).
-/// Still used by the Home card and "Top rated" sort until post counts and
-/// averages are stored with each university.
-List<Post> postsForUniversity(String universityId) =>
-    placeholderPosts.where((p) => p.universityId == universityId).toList();
-
-/// Overall average rating of one university's placeholder posts.
-double? overallAverage(String universityId) =>
-    overallAverageOf(postsForUniversity(universityId));

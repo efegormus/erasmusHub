@@ -2,12 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/data/posts_data.dart';
+import '../../core/data/terms.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/exchange_experience.dart';
 import '../../models/post.dart';
+import '../../models/university.dart';
+import '../../providers/university_provider.dart';
+import '../../shared/widgets/loading_view.dart';
+import '../../shared/widgets/error_view.dart';
+import '../../shared/widgets/empty_view.dart';
 import '../../providers/post_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/session_provider.dart';
@@ -33,10 +38,36 @@ class _NewPostScreenState extends State<NewPostScreen> {
   final _formKey = GlobalKey<FormState>();
   final _courses = TextEditingController();
   final _tips = TextEditingController();
-  late String? _universityId = hostUniversityById(widget.universityId)?.id;
+  String? _universityId;
+  List<University>? _universities;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (_failed) setState(() => _failed = false);
+    try {
+      final universities = await context.read<UniversityProvider>().loadAll();
+      if (!mounted) return;
+      setState(() {
+        _universities = universities;
+        if (universities.any((u) => u.id == widget.universityId)) {
+          _universityId = widget.universityId;
+        }
+      });
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
   String? _term;
   ExchangeProgram _program = ExchangeProgram.erasmus;
   final Map<RatingCategory, int> _ratings = {};
+  bool _showInMatches = false;
   bool _isPublishing = false;
 
   @override
@@ -76,7 +107,7 @@ class _NewPostScreenState extends State<NewPostScreen> {
     }
     final profile = context.read<ProfileProvider>().profile;
     final posts = context.read<PostProvider>();
-    final university = hostUniversityById(_universityId)!;
+    final university = _universities!.firstWhere((u) => u.id == _universityId);
     final tip = _tips.text.trim();
     final post = Post(
       // Firestore picks the real id when the post is saved.
@@ -86,6 +117,7 @@ class _NewPostScreenState extends State<NewPostScreen> {
       title: _titleFor(university.name, tip),
       author: profile?.name ?? '',
       authorId: uid,
+      showInMatches: _showInMatches,
       term: _term!,
       major: profile?.major ?? '',
       program: _program,
@@ -129,136 +161,172 @@ class _NewPostScreenState extends State<NewPostScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('New post')),
-    body: SafeArea(
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Form(
-              key: _formKey,
-              autovalidateMode: AutovalidateMode.onUserInteraction,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  LabeledField(
-                    label: 'Host university',
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _universityId,
-                      isExpanded: true,
-                      decoration: dropdownDecoration(
-                        context,
-                        'Select university',
-                      ),
-                      items: [
-                        for (final university in kHostUniversities)
-                          DropdownMenuItem(
-                            value: university.id,
-                            child: Text(
-                              university.name,
-                              overflow: TextOverflow.ellipsis,
+    body: _failed
+        ? ErrorView(title: 'Could not load universities', onRetry: _load)
+        : _universities == null
+        ? const LoadingView()
+        : _universities!.isEmpty
+        ? EmptyView(
+            title: 'No universities found',
+            message: 'Add a university before publishing.',
+            actionLabel: 'Add university',
+            onAction: () async {
+              await context.push(AppRoutes.addUniversity);
+              if (mounted) await _load();
+            },
+          )
+        : SafeArea(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Form(
+                    key: _formKey,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        LabeledField(
+                          label: 'Host university',
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _universityId,
+                            isExpanded: true,
+                            decoration: dropdownDecoration(
+                              context,
+                              'Select university',
+                            ),
+                            items: [
+                              for (final university in _universities!)
+                                DropdownMenuItem(
+                                  value: university.id,
+                                  child: Text(
+                                    university.name,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                            onChanged: (value) => _universityId = value,
+                            validator: (value) => value == null
+                                ? 'Please select a university.'
+                                : null,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        LabeledField(
+                          label: 'Term',
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _term,
+                            isExpanded: true,
+                            decoration: dropdownDecoration(
+                              context,
+                              'e.g. Fall 2025',
+                            ),
+                            items: [
+                              for (final term in kTerms)
+                                DropdownMenuItem(
+                                  value: term,
+                                  child: Text(term),
+                                ),
+                            ],
+                            onChanged: (value) => _term = value,
+                            validator: (value) =>
+                                value == null ? 'Please select a term.' : null,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        AppTextField(
+                          label: 'Courses taken',
+                          controller: _courses,
+                          hintText: 'Add courses',
+                          textInputAction: TextInputAction.next,
+                          validator: _validateCourses,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'Separate courses with commas.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        LabeledField(
+                          label: 'Program',
+                          child: SegmentedButton<ExchangeProgram>(
+                            segments: [
+                              for (final program in ExchangeProgram.values)
+                                ButtonSegment(
+                                  value: program,
+                                  label: Text(program.label),
+                                ),
+                            ],
+                            selected: {_program},
+                            onSelectionChanged: (selection) =>
+                                setState(() => _program = selection.first),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        Text('Ratings', style: AppTextStyles.label),
+                        const SizedBox(height: AppSpacing.xs),
+                        for (final category in RatingCategory.values)
+                          FormField<int>(
+                            initialValue: _ratings[category] ?? 0,
+                            validator: (value) =>
+                                value == null || value < 1 || value > 5
+                                ? 'Give 1 to 5 stars.'
+                                : null,
+                            builder: (field) => Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                RatingRow(
+                                  label: category.label,
+                                  value: field.value ?? 0,
+                                  onChanged: (value) {
+                                    _ratings[category] = value;
+                                    field.didChange(value);
+                                  },
+                                ),
+                                if (field.hasError)
+                                  FieldError(field.errorText!),
+                              ],
                             ),
                           ),
-                      ],
-                      onChanged: (value) => _universityId = value,
-                      validator: (value) =>
-                          value == null ? 'Please select a university.' : null,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  LabeledField(
-                    label: 'Term',
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _term,
-                      isExpanded: true,
-                      decoration: dropdownDecoration(context, 'e.g. Fall 2025'),
-                      items: [
-                        for (final term in kTerms)
-                          DropdownMenuItem(value: term, child: Text(term)),
-                      ],
-                      onChanged: (value) => _term = value,
-                      validator: (value) =>
-                          value == null ? 'Please select a term.' : null,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  AppTextField(
-                    label: 'Courses taken',
-                    controller: _courses,
-                    hintText: 'Add courses',
-                    textInputAction: TextInputAction.next,
-                    validator: _validateCourses,
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Separate courses with commas.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  LabeledField(
-                    label: 'Program',
-                    child: SegmentedButton<ExchangeProgram>(
-                      segments: [
-                        for (final program in ExchangeProgram.values)
-                          ButtonSegment(
-                            value: program,
-                            label: Text(program.label),
+                        const SizedBox(height: AppSpacing.md),
+                        AppTextField(
+                          label: 'Tips',
+                          controller: _tips,
+                          hintText: 'Share advice for future students…',
+                          maxLines: 4,
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text(
+                            'I have returned and want to appear in Matches',
                           ),
-                      ],
-                      selected: {_program},
-                      onSelectionChanged: (selection) =>
-                          setState(() => _program = selection.first),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text('Ratings', style: AppTextStyles.label),
-                  const SizedBox(height: AppSpacing.xs),
-                  for (final category in RatingCategory.values)
-                    FormField<int>(
-                      initialValue: _ratings[category] ?? 0,
-                      validator: (value) =>
-                          value == null || value < 1 || value > 5
-                          ? 'Give 1 to 5 stars.'
-                          : null,
-                      builder: (field) => Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          RatingRow(
-                            label: category.label,
-                            value: field.value ?? 0,
-                            onChanged: (value) {
-                              _ratings[category] = value;
-                              field.didChange(value);
-                            },
+                          subtitle: const Text(
+                            'Use my name, major, university and term from this post.',
                           ),
-                          if (field.hasError) FieldError(field.errorText!),
-                        ],
-                      ),
+                          value: _showInMatches,
+                          onChanged: (value) =>
+                              setState(() => _showInMatches = value == true),
+                        ),
+                        FilledButton(
+                          onPressed: _isPublishing ? null : _publish,
+                          child: _isPublishing
+                              ? const SizedBox.square(
+                                  dimension: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text('Publish'),
+                        ),
+                      ],
                     ),
-                  const SizedBox(height: AppSpacing.md),
-                  AppTextField(
-                    label: 'Tips',
-                    controller: _tips,
-                    hintText: 'Share advice for future students…',
-                    maxLines: 4,
                   ),
-                  const SizedBox(height: AppSpacing.lg),
-                  FilledButton(
-                    onPressed: _isPublishing ? null : _publish,
-                    child: _isPublishing
-                        ? const SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Publish'),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
-      ),
-    ),
   );
 }
