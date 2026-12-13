@@ -53,68 +53,91 @@ The following features may be implemented if time permits:
 
 ## Run locally
 
-Verified on **Flutter 3.47.6 stable** with **Dart 3.13.5**. The pubspec requires
-Dart `^3.13.5`. Use the same Flutter version for reproducible team checks and keep
-`pubspec.lock` committed.
+Use Flutter **3.47.6 stable** with Dart **3.13.5** and the committed
+`pubspec.lock`. Run these commands from the repository root.
+
+1. Install the Android SDK and start an emulator in Android Studio, or connect
+   a phone. For iOS use macOS with full Xcode and a simulator or configured device.
+2. Check the toolchain and fetch packages.
+
+   ```sh
+   flutter doctor -v
+   flutter pub get
+   flutter devices
+   ```
+
+3. With one device running, use `flutter run`. With several, pass its ID,
+   for example `flutter run -d emulator-5554`. Android and iOS are configured.
+4. Sign in with a project test account or register with a university email.
+   The default build connects to the shared Firebase project. Writes persist
+   there. Offline widget tests use injected repositories.
+
+## Firebase setup
+
+The team project is `erasmushub-group25-2026`. Its client configuration is
+committed. A normal checkout can run without Firebase CLI login or reseeding.
+Check the Android JSON, iOS plist and Dart options with
 
 ```sh
-flutter --version
-flutter pub get
-flutter devices
-flutter run -d <device-id>
+python3 scripts/check_firebase_config.py erasmushub-group25-2026
 ```
 
-Start an Android emulator or connect a phone first. Android needs the Android SDK
-and accepted SDK licenses (`flutter doctor --android-licenses`). For iOS on macOS,
-install full Xcode, select its developer tools and start an iOS simulator.
-`flutter doctor -v` reports missing platform prerequisites. Only Android and iOS
-platform folders are included; Chrome/macOS desktop are not configured targets.
-If exactly one supported device is connected, `flutter run` is enough.
+For maintainers configuring a project from scratch
+
+1. In Firebase Console enable Authentication → Sign-in method → Email/Password.
+   Create the default Cloud Firestore database in Native mode with restricted
+   access. The team database is in `europe-west3`.
+2. Install the Firebase CLI, run `firebase login`, then
+   `dart pub global activate flutterfire_cli`. Set `PROJECT_ID` to the target ID.
+3. Run `bash scripts/configure_firebase.sh "$PROJECT_ID"`. This configures
+   Android (`com.example.erasmus_hub`) and iOS (`com.example.erasmusHub`).
+   Review the generated files before committing. Keep service account keys,
+   tokens and passwords out of Git.
+4. Test the rules locally, then publish reviewed changes with
+   `firebase deploy --only firestore:rules,firestore:indexes --project "$PROJECT_ID"`.
+   Check that composite indexes are ready before testing filtered queries.
+
+See [Firebase configuration](docs/firebase-setup.md) and
+[collection access and indexes](docs/firestore-rules.md).
+
+## Project layout
+
+| Path | Contents |
+| --- | --- |
+| `lib/main.dart`, `lib/app_bootstrap.dart`, `lib/app.dart` | Firebase startup, retry, theme and router |
+| `lib/core/` | Routes, theme, shared reference data and validators |
+| `lib/features/` | Auth, Home, posts, profile, places and matches |
+| `lib/shared/` | Common widgets and fallback screens |
+| `lib/models/` | Domain objects and Firestore mappings |
+| `lib/providers/` | Dependency injection, session and feature state |
+| `lib/services/` | Repository contracts, Firebase implementations and preferences |
+| `android/`, `ios/`, `assets/` | Platform clients, fonts and images |
+| `test/`, `test/support/` | Unit and widget tests, fake repositories and pumpApp |
+| `scripts/`, `tool/`, `docs/` | Configuration checks, emulator tests, university seed tool and notes |
+
+## Checks
 
 ```sh
 flutter analyze
 flutter test
-flutter build apk --debug  # requires the Android toolchain
+flutter build apk --debug
 ```
 
-Firebase initializes at startup using the committed Android/iOS client config.
-The existing feature screens remain an **in-memory UI prototype**: Login still
-validates the form and opens Home; real sign-in, email delivery and Firestore
-persistence are not yet wired into those screens. See
-[Firebase setup](docs/firebase-setup.md) and
-[provider/repository integration](docs/backend-architecture.md).
-Sample data and edits reset on restart. All 16 feature routes are connected,
-including Home, university forms, Places, Matches and auth recovery. See
-[the route contract](docs/navigation.md) for screen behavior and integration checks.
+For access rules, install the Firebase CLI, Java 21+ and Python 3. The following
+command uses an isolated demo project and local Auth and Firestore emulators.
 
-## 🗃️ Data Management
+```sh
+firebase emulators:exec --only auth,firestore --project demo-erasmushub-rules 'python3 scripts/test_firestore_rules.py'
+```
 
-The application is planned to use Firebase Authentication and Cloud Firestore.
+## Data and access
 
-The database will store:
-
-- Countries, cities, and universities
-- Student profiles and exchange information
-- Experience posts and comments
-- University and city ratings
-- Places, categories, and reviews
-
-The initial country, city, and university lists will be prepared by the development team. Users will be able to add new universities that are missing from the list.
-
-No external API is required for the core functionality. An external maps API may be integrated if the optional map feature is implemented.
-
-## 🔒 Privacy & Security
-
-ErasmusHub is designed with data privacy in mind.
-
-- Only necessary user information will be collected.
-- Email verification will be required.
-- Contact information will be optional.
-- Contact links will only be visible to authenticated users.
-- Users will be informed about data collection during registration.
-- Users will be able to delete their accounts and associated data.
-
-The project aims to follow applicable data protection requirements, including KVKK.
+Firebase Auth handles sign-in and registration. Firestore stores private profiles
+and exchange experiences, universities, posts, comments and reports. The
+[router guard](docs/router-auth.md) checks session state. Firestore rules enforce
+ownership independently. Reports are write-only for clients. Theme preferences
+are stored locally. See the [test helper](docs/widget-test-helper.md) for offline
+screen tests.
 
 ## 👥 Development Team
 
@@ -130,15 +153,11 @@ The project aims to follow applicable data protection requirements, including KV
 
 **Step 1 Coordinator:** Onur Utku Batmaz
 
-## 📌 Project Status
+## Project status
 
-**Current Phase: Step 2.2 – Flutter UI Implementation**
-
-All approved screens are implemented in Flutter with working navigation, placeholder data, a shared theme and reusable widgets, and a bundled Poppins font. Login and sign-up are still UI-only; Firebase startup and provider/repository infrastructure are now configured for the next integration step. See [development setup](docs/README.md) for run commands and project structure.
-
-**Implemented screens:** Login, Forgot password, Sign up (two steps), Verify email, Home, University detail, Post detail, New post, Places, Add place, Matches, Profile, Edit profile, Add exchange, Add university and My posts.
-
-The development scope and planned features are described in the project proposal.
+Step 3 integrates Firebase services and provider-backed screens. The feature
+list above describes the project scope. Places are stored locally for the current
+session. Profile documents remain private.
 
 ## 📚 Course Information
 

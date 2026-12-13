@@ -15,8 +15,7 @@ Configured project: `erasmushub-group25-2026` (ErasmusHub).
   Universities, posts, comments and reports have their own policies documented
   in `firestore-rules.md`. Anonymous access remains denied. Email verification is
   not required, so sign-up can save a profile.
-- This setup branch adds configuration/dependencies; runtime initialization is
-  implemented in `feat/efe-bootstrap-providers`.
+- `AppBootstrap` initializes Firebase before the provider tree is built.
 
 ## Reproduce client configuration
 
@@ -38,7 +37,6 @@ Configured project: `erasmushub-group25-2026` (ErasmusHub).
    Gradle/Xcode integration updates. These are client identifiers, not Admin SDK
    credentials. Never commit service-account JSON, CLI tokens or account passwords.
 6. Run `flutter analyze`, `flutter test`, and `flutter build apk --debug`.
-   The bootstrap/provider branch verifies runtime initialization against this project.
    iOS runtime validation requires full Xcode.
 
 To deploy the checked-in rules:
@@ -47,18 +45,5 @@ To deploy the checked-in rules:
 firebase deploy --only firestore:rules --project erasmushub-group25-2026
 ```
 
-Verification: generated Android/iOS/Dart configuration consistency passed;
-Auth configuration was read back with email/password enabled; the Firestore API
-reported Standard/Native, Frankfurt and `freeTier: true`; rule deployment passed.
-
-The bootstrap/provider branch depends on this package setup. Feature screens
-remain the in-memory prototype until their repositories and auth flows are wired.
-
 References: [FlutterFire setup](https://firebase.google.com/docs/flutter/setup),
 [Firebase CLI](https://firebase.google.com/docs/cli).
-
-Final local verification: `flutter analyze` clean, all 127 tests passed, and
-`flutter build apk --debug` succeeded with the generated Google services config.
-The dependent bootstrap branch also verified native Android initialization,
-Auth endpoint access and denial of an unauthenticated server Firestore read.
-iOS configuration is generated/bundled, but an iOS build was not run.
