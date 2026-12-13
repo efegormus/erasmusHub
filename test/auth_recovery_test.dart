@@ -7,15 +7,37 @@ import 'support/fake_backend.dart';
 import 'package:erasmus_hub/services/repositories/auth_repository.dart';
 
 void main() {
-  testWidgets('Forgot password goes through its three states', (tester) async {
-    await pumpApp(tester, path: '/forgot-password');
+  testWidgets('A failed reset stays on the form and allows retry', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository(actionError: StateError('offline'));
+    addTearDown(auth.dispose);
+    await pumpApp(tester, path: '/forgot-password', authRepository: auth);
+    await tester.enterText(find.byType(TextFormField), 'student@mit.edu');
     await tester.tap(find.text('Send reset link'));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('Check your email'), findsNothing);
+    expect(
+      find.text('Something went wrong. Please try again.'),
+      findsOneWidget,
+    );
+    auth.actionError = null;
+    await tester.tap(find.text('Send reset link'));
+    await tester.pumpAndSettle();
+    expect(find.text('Check your email'), findsOneWidget);
+  });
+
+  testWidgets('Forgot password goes through its three states', (tester) async {
+    final auth = FakeAuthRepository();
+    addTearDown(auth.dispose);
+    await pumpApp(tester, path: '/forgot-password', authRepository: auth);
+    await tester.tap(find.text('Send reset link'));
+    await tester.pumpAndSettle();
     expect(find.text('This field is required.'), findsOneWidget);
 
     await tester.enterText(find.byType(TextFormField), 'me@gmail.com');
     await tester.tap(find.text('Send reset link'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(
       find.text('Please use your university email (.edu or .edu.tr).'),
       findsOneWidget,
@@ -26,7 +48,7 @@ void main() {
       'utku.batmaz@sabanciuniv.edu',
     );
     await tester.tap(find.text('Send reset link'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     // State 2: link sent, resend locked.
     expect(find.text('Check your email'), findsOneWidget);
     expect(find.text('utku.batmaz@sabanciuniv.edu'), findsOneWidget);
@@ -35,7 +57,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('02:59'), findsOneWidget);
     await tester.tap(find.text('Resend link'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('A new reset link was sent.'), findsNothing);
 
     // State 3: resend available after three minutes.
@@ -45,7 +67,8 @@ void main() {
       findsOneWidget,
     );
     await tester.tap(find.text('Resend link'));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(auth.calls, ['sendPasswordReset', 'sendPasswordReset']);
     expect(find.text('A new reset link was sent.'), findsOneWidget);
     expect(find.text('03:00'), findsOneWidget);
   });
@@ -70,7 +93,7 @@ void main() {
     expect(find.text('You can request a new link in 03:00'), findsOneWidget);
 
     await tester.tap(find.text('I verified my email'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(
       find.text(
         'Your email is not verified yet. Please open the link we sent.',
@@ -80,12 +103,25 @@ void main() {
     expect(find.textContaining('You can request a new link'), findsNothing);
 
     await tester.tap(find.text('Resend link'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('A new verification link was sent.'), findsOneWidget);
     expect(find.text('Verification link sent to'), findsOneWidget);
 
     await tester.tap(find.text('I verified my email'));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/verify-email');
+    expect(auth.calls, [
+      'refreshSession',
+      'sendEmailVerification',
+      'refreshSession',
+    ]);
+    auth.emitSession(
+      const AuthSession(
+        uid: 'student',
+        email: 'utku.batmaz@sabanciuniv.edu',
+        emailVerified: true,
+      ),
+    );
     await tester.tap(find.text('I verified my email'));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, '/');

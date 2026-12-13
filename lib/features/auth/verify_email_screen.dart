@@ -5,14 +5,18 @@ import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../shared/widgets/app_button.dart';
+
+import 'package:provider/provider.dart';
+
+import '../../services/repositories/auth_repository.dart';
+import '../../shared/widgets/app_snack_bar.dart';
+import 'auth_error_messages.dart';
 import 'resend_countdown.dart';
 
 /// Verify email (05), two states from wireframe page 6.
 /// Waiting: the link was just sent and Resend is locked for 3 minutes.
 /// Not verified: shown when "I verified my email" is tapped before
 /// verifying; Resend becomes available.
-/// UI only until Firebase (Step 3): the first tap shows "not verified",
-/// the second tap opens Home, so both states can be demonstrated.
 class VerifyEmailScreen extends StatefulWidget {
   const VerifyEmailScreen({super.key, this.email});
 
@@ -24,6 +28,7 @@ class VerifyEmailScreen extends StatefulWidget {
 }
 
 class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
+  bool _busy = false;
   final _countdown = ResendCountdown(const Duration(minutes: 3));
   bool _notVerified = false;
 
@@ -40,29 +45,52 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
     super.dispose();
   }
 
-  void _verified() {
-    if (!_notVerified) {
-      setState(() => _notVerified = true);
-      _countdown.stop();
+  Future<void> _request({bool resend = false}) async {
+    if (_busy || (resend && _countdown.isRunning)) return;
+    final auth = context.read<AuthRepository>();
+    final uid = auth.currentSession?.uid;
+    if (uid == null) {
+      context.go(AppRoutes.login);
       return;
     }
-    context.go(AppRoutes.home);
-  }
-
-  void _resend() {
-    if (_countdown.isRunning) return;
-    setState(() => _notVerified = false);
-    _countdown.start();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('A new verification link was sent.')),
-      );
+    setState(() => _busy = true);
+    try {
+      if (resend) {
+        await auth.sendEmailVerification();
+      } else {
+        await auth.refreshSession();
+      }
+      if (!mounted) return;
+      if (auth.currentSession?.uid != uid) {
+        context.go(AppRoutes.login);
+      } else if (resend) {
+        setState(() => _notVerified = false);
+        _countdown.start();
+        showAppSnackBar(context, message: 'A new verification link was sent.');
+      } else if (auth.currentSession!.emailVerified) {
+        context.go(AppRoutes.home);
+      } else {
+        setState(() => _notVerified = true);
+        _countdown.stop();
+      }
+    } catch (error) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          message: authErrorMessage(error),
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final email = widget.email?.trim();
+    final email =
+        context.read<AuthRepository>().currentSession?.email?.trim() ??
+        widget.email?.trim();
     final hasEmail = email != null && email.isNotEmpty;
     final secondary = AppTextStyles.body.copyWith(
       color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -132,13 +160,15 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                     const SizedBox(height: AppSpacing.xl),
                     AppButton(
                       label: 'I verified my email',
-                      onPressed: _verified,
+                      onPressed: _busy ? null : _request,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     AppButton(
                       label: 'Resend link',
                       outlined: true,
-                      onPressed: _countdown.isRunning ? null : _resend,
+                      onPressed: _busy || _countdown.isRunning
+                          ? null
+                          : () => _request(resend: true),
                     ),
                     if (_countdown.isRunning) ...[
                       const SizedBox(height: AppSpacing.sm),

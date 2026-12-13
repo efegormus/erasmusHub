@@ -108,7 +108,7 @@ void main() {
     expect(router.state.uri.path, '/login');
   });
 
-  testWidgets('Verification prototype cannot bypass missing authentication', (
+  testWidgets('Verification screen cannot bypass missing authentication', (
     tester,
   ) async {
     final auth = FakeAuthRepository();
@@ -118,8 +118,6 @@ void main() {
       path: '/verify-email',
       authRepository: auth,
     );
-    await tester.tap(find.text('I verified my email'));
-    await tester.pump();
     await tester.tap(find.text('I verified my email'));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, '/login');

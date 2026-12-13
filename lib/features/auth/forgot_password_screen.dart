@@ -7,11 +7,16 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/validators.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_text_field.dart';
+
+import 'package:provider/provider.dart';
+
+import '../../services/repositories/auth_repository.dart';
+import '../../shared/widgets/app_snack_bar.dart';
+import 'auth_error_messages.dart';
 import 'resend_countdown.dart';
 
 /// Forgot password (02), three states from wireframe pages 3-5:
 /// 1. enter email, 2. link sent with a 3-minute lock, 3. resend available.
-/// UI only: no email is sent until Firebase (Step 3).
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 
@@ -22,6 +27,7 @@ class ForgotPasswordScreen extends StatefulWidget {
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
+  bool _busy = false;
   final _countdown = ResendCountdown(const Duration(minutes: 3));
   String? _sentTo;
 
@@ -32,21 +38,32 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     super.dispose();
   }
 
-  void _send() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _send() async {
+    if (_busy || _countdown.isRunning) return;
+    final resend = _sentTo != null;
+    if (!resend && !_formKey.currentState!.validate()) return;
+    final email = _sentTo ?? _email.text.trim();
     FocusScope.of(context).unfocus();
-    setState(() => _sentTo = _email.text.trim());
-    _countdown.start();
-  }
-
-  void _resend() {
-    if (_countdown.isRunning) return;
-    _countdown.start();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('A new reset link was sent.')),
-      );
+    setState(() => _busy = true);
+    try {
+      await context.read<AuthRepository>().sendPasswordReset(email);
+      if (!mounted) return;
+      setState(() => _sentTo = email);
+      _countdown.start();
+      if (resend) {
+        showAppSnackBar(context, message: 'A new reset link was sent.');
+      }
+    } catch (error) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          message: authErrorMessage(error),
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   void _backToLogin() {
@@ -120,7 +137,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           onFieldSubmitted: (_) => _send(),
         ),
         const SizedBox(height: AppSpacing.lg),
-        AppButton(label: 'Send reset link', onPressed: _send),
+        AppButton(label: 'Send reset link', onPressed: _send, isLoading: _busy),
       ],
     ),
   );
@@ -174,7 +191,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             AppButton(
               label: 'Resend link',
               outlined: locked,
-              onPressed: locked ? null : _resend,
+              onPressed: locked || _busy ? null : _send,
             ),
             if (locked) ...[
               const SizedBox(height: AppSpacing.sm),
