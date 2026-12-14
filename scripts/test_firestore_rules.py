@@ -247,9 +247,38 @@ class OwnerRulesTest(unittest.TestCase):
             self.assert_status(200, 'GET', path, token)
             self.assert_status(200, 'GET', 'places', token)
         self.assert_status(403, 'GET', path, None)
-        self.assert_status(403, 'PATCH', path, alice, self.fields(**valid))
         self.assert_status(403, 'DELETE', path, bob)
         self.assert_status(200, 'DELETE', path, alice)
+
+    def test_10_place_owner_can_edit_and_links_are_checked(self):
+        alice_uid, alice = self.accounts[0]
+        bob_uid, bob = self.accounts[1]
+        valid = dict(name='Dok Coffee', city='Delft', category='cafe',
+                     rating=4, addedBy='Alice', ownerId=alice_uid)
+        path = 'places/place2'
+        maps = 'https://maps.app.goo.gl/abc123'
+        self.assert_status(200, 'PATCH', path, alice,
+                           self.fields(**valid, mapsUrl=maps,
+                                       imageUrl='https://example.com/a.jpg'))
+        edited = dict(valid, name='Dok Coffee Bar', rating=5)
+        self.assert_status(200, 'PATCH', path, alice, self.fields(**edited))
+        self.assert_status(200, 'PATCH', path, alice, self.fields(
+            **edited, mapsUrl='https://www.google.com/maps/place/Delft'))
+        self.assert_status(403, 'PATCH', path, bob, self.fields(**edited))
+        self.assert_status(403, 'PATCH', path, None, self.fields(**edited))
+        self.assert_status(403, 'PATCH', path, alice,
+                           self.fields(**dict(edited, ownerId=bob_uid)))
+        for bad in ('http://maps.app.goo.gl/x', 'https://evil.com/maps',
+                    'https://google.com.evil.com/maps'):
+            with self.subTest(mapsUrl=bad):
+                self.assert_status(403, 'PATCH', path, alice,
+                                   self.fields(**edited, mapsUrl=bad))
+                self.assert_status(403, 'PATCH', 'places/bad-maps', alice,
+                                   self.fields(**valid, mapsUrl=bad))
+        self.assert_status(403, 'PATCH', path, alice,
+                           self.fields(**edited, imageUrl='http://example.com/a.jpg'))
+        self.assert_status(403, 'PATCH', path, alice,
+                           self.fields(**edited, extra='x'))
 
 
 if __name__ == '__main__':
