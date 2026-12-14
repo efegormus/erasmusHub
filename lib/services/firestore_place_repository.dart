@@ -35,6 +35,15 @@ class FirestorePlaceRepository implements PlaceRepository {
     return doc.id;
   }
 
+  /// Saves the edited fields. ownerId and createdAt stay as they were, and a
+  /// cleared photo or Maps link is removed from the document.
+  @override
+  Future<void> updatePlace(Place place) => _places.doc(place.id).update({
+    ...place.toMap(),
+    if (place.imageUrl == null) 'imageUrl': FieldValue.delete(),
+    if (place.mapsUrl == null) 'mapsUrl': FieldValue.delete(),
+  });
+
   @override
   Future<void> deletePlace(String id) => _places.doc(id).delete();
 }
