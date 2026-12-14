@@ -14,6 +14,7 @@ import '../../shared/widgets/app_snack_bar.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/loading_view.dart';
 import '../../shared/widgets/star_rating.dart';
+import 'place_links.dart';
 
 /// Add place (11): name, city, category, star rating and an optional
 /// comment, with inline errors and a "Place added" dialog (wireframe page 12).
@@ -28,6 +29,8 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _comment = TextEditingController();
+  final _photo = TextEditingController();
+  final _maps = TextEditingController();
   String? _city;
   PlaceCategory? _category;
   int _rating = 0;
@@ -37,6 +40,8 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
   void dispose() {
     _name.dispose();
     _comment.dispose();
+    _photo.dispose();
+    _maps.dispose();
     super.dispose();
   }
 
@@ -68,6 +73,8 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
         rating: _rating,
         addedBy: addedBy,
         comment: _comment.text,
+        imageUrl: _photo.text,
+        mapsUrl: _maps.text,
       );
     } catch (_) {
       if (mounted) {
@@ -210,6 +217,22 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
                       hintText: 'What did you like?',
                       controller: _comment,
                       maxLines: 3,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    AppTextField(
+                      label: 'Google Maps link (optional)',
+                      hintText: 'https://maps.app.goo.gl/…',
+                      controller: _maps,
+                      keyboardType: TextInputType.url,
+                      validator: validateMapsUrl,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    AppTextField(
+                      label: 'Photo link (optional)',
+                      hintText: 'https://…',
+                      controller: _photo,
+                      keyboardType: TextInputType.url,
+                      validator: validatePhotoUrl,
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     AppButton(

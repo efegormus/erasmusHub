@@ -225,7 +225,7 @@ void main() {
     );
     await tester.ensureVisible(find.byTooltip('Rate 4 of 5 stars'));
     await tester.tap(find.byTooltip('Rate 4 of 5 stars'));
-    await tester.enterText(find.byType(TextFormField).last, 'Cinnamon buns');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Cinnamon buns');
     await tester.ensureVisible(save);
     await tester.tap(save);
     await tester.pumpAndSettle();
@@ -280,5 +280,47 @@ void main() {
     );
     expect(find.text('Place added'), findsNothing);
     expect(find.text('Fika Corner'), findsOneWidget);
+  });
+
+  testWidgets('Add place checks and saves the optional links', (tester) async {
+    largePhone(tester);
+    final repository = FakePlaceRepository.withSeed();
+    await pumpApp(tester, path: '/places/new', placeRepository: repository);
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.first, 'Fika Corner');
+    await pickFromDropdown<String>(
+      tester,
+      find.byType(DropdownButtonFormField<String>),
+      'Uppsala',
+    );
+    await pickFromDropdown<PlaceCategory>(
+      tester,
+      find.byType(DropdownButtonFormField<PlaceCategory>),
+      'Café',
+    );
+    await tester.ensureVisible(find.byTooltip('Rate 5 of 5 stars'));
+    await tester.tap(find.byTooltip('Rate 5 of 5 stars'));
+    await tester.enterText(fields.at(2), 'https://bing.com/maps/fika');
+    await tester.enterText(fields.at(3), 'http://example.com/fika.jpg');
+    final save = find.widgetWithText(FilledButton, 'Save place');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Use a Google Maps link (google.com/maps or maps.app.goo.gl).'),
+      findsOneWidget,
+    );
+    expect(find.text('Photo link must start with https://'), findsOneWidget);
+    expect(find.text('Place added'), findsNothing);
+
+    await tester.enterText(fields.at(2), 'https://maps.app.goo.gl/fika1');
+    await tester.enterText(fields.at(3), 'https://example.com/fika.jpg');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('Place added'), findsOneWidget);
+    final saved = repository.places.first;
+    expect(saved.mapsUrl, 'https://maps.app.goo.gl/fika1');
+    expect(saved.imageUrl, 'https://example.com/fika.jpg');
   });
 }
