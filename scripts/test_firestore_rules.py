@@ -102,9 +102,11 @@ class OwnerRulesTest(unittest.TestCase):
     def test_03_global_user_listing_and_other_collections_stay_closed(self):
         uid, token = self.accounts[0]
         for caller in (token, None):
-            for collection in ('users', 'places', 'reports'):
+            # places is open to signed-in users now (see test_09), so an
+            # unknown collection checks the closed default instead.
+            for collection in ('users', 'reports', 'unknown'):
                 self.assert_status(403, 'GET', collection, caller)
-            for path in ('places/place1',
+            for path in ('unknown/doc1',
                          f'users/{uid}/private/secret',
                          f'users/{uid}/experiences/erasmus/notes/note1'):
                 for method in ('GET', 'PATCH', 'DELETE'):
