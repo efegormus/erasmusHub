@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'support/fake_backend.dart';
 import 'support/fake_place_repository.dart';
 import 'support/fake_preferences.dart';
 import 'support/pump_app.dart';
@@ -280,6 +281,38 @@ void main() {
     );
     expect(find.text('Place added'), findsNothing);
     expect(find.text('Fika Corner'), findsOneWidget);
+  });
+
+  testWidgets('Open in Google Maps hands the link to the launcher', (
+    tester,
+  ) async {
+    largePhone(tester);
+    final launcher = FakeLinkLauncher();
+    await pumpApp(
+      tester,
+      path: '/places',
+      preferencesService: delft(),
+      linkLauncher: launcher,
+    );
+    // The seed gives Dok Coffee and Oude Kerk a Maps link, the rest none.
+    expect(find.text('Open in Google Maps'), findsNWidgets(2));
+    await tester.tap(find.text('Open in Google Maps').first);
+    await tester.pumpAndSettle();
+    expect(launcher.opened, hasLength(1));
+    expect(launcher.opened.single.host, 'www.google.com');
+  });
+
+  testWidgets('A Maps link that cannot open shows an error', (tester) async {
+    largePhone(tester);
+    await pumpApp(
+      tester,
+      path: '/places',
+      preferencesService: delft(),
+      linkLauncher: FakeLinkLauncher(result: false),
+    );
+    await tester.tap(find.text('Open in Google Maps').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Could not open Google Maps.'), findsOneWidget);
   });
 
   testWidgets('Add place checks and saves the optional links', (tester) async {

@@ -10,10 +10,18 @@ import '../../shared/widgets/star_rating.dart';
 /// thumbnail, name, "Category · City" and the star rating with its number.
 /// The remove action covers the "Card with a working remove" requirement.
 class PlaceCard extends StatelessWidget {
-  const PlaceCard({super.key, required this.place, this.onRemove});
+  const PlaceCard({
+    super.key,
+    required this.place,
+    this.onRemove,
+    this.onOpenMap,
+  });
 
   final Place place;
   final VoidCallback? onRemove;
+
+  /// Shown when the place has a Google Maps link.
+  final VoidCallback? onOpenMap;
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +76,16 @@ class PlaceCard extends StatelessWidget {
                     ),
                   ),
                 ],
+                if (onOpenMap != null)
+                  TextButton.icon(
+                    onPressed: onOpenMap,
+                    icon: const Icon(Icons.map_outlined, size: 18),
+                    label: const Text('Open in Google Maps'),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
               ],
             ),
           ),
