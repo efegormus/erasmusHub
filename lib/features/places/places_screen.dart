@@ -1,154 +1,159 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-
 import 'package:provider/provider.dart';
 
-import '../../models/university.dart';
-import '../../shared/widgets/loading_view.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
-import '../../core/theme/app_text_styles.dart';
 import '../../models/place.dart';
+import '../../models/university.dart';
+import '../../providers/places_provider.dart';
+import '../../shared/widgets/empty_view.dart';
+import '../../shared/widgets/error_view.dart';
+import '../../shared/widgets/loading_view.dart';
 import 'place_card.dart';
-import 'places_store.dart';
 
 /// Places (10): places rated by students in the selected city, filtered by
-/// category (wireframe page 11).
-class PlacesScreen extends StatefulWidget {
+/// category (wireframe page 11). The list comes from PlacesProvider, which
+/// listens to the Firestore places collection.
+class PlacesScreen extends StatelessWidget {
   const PlacesScreen({super.key});
 
-  @override
-  State<PlacesScreen> createState() => _PlacesScreenState();
-}
-
-class _PlacesScreenState extends State<PlacesScreen> {
-  String _city = "";
-
-  /// null means "All".
-  PlaceCategory? _category;
-
-  void _remove(Place place) {
-    final placesStore = context.read<PlacesStore>();
-    final index = placesStore.remove(place);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('${place.name} removed'),
-          persist: false,
-          duration: const Duration(seconds: 4),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () {
-              if (mounted) placesStore.insert(index, place);
-            },
-          ),
-        ),
-      );
-  }
-
-  Future<void> _addPlace() async {
+  Future<void> _addPlace(BuildContext context) async {
     final added = await context.push<Place>(AppRoutes.addPlace);
     // Show the list the new place was added to.
-    if (added != null && mounted) {
-      setState(() {
-        _city = added.city;
-        _category = null;
-      });
+    if (added != null && context.mounted) {
+      await context.read<PlacesProvider>().showCity(added.city);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<PlacesProvider>();
+    // The city picker lists the host university cities from Firestore.
     final hosts = context.watch<List<University>?>();
-    if (hosts == null) return const Scaffold(body: LoadingView());
-    final placesStore = context.read<PlacesStore>();
+    if (hosts == null) {
+      return const Scaffold(body: LoadingView(message: 'Loading places…'));
+    }
     final cities = {
-      for (final u in hosts) u.city,
-      for (final p in placesStore.value) p.city,
+      for (final u in hosts)
+        if (u.city.isNotEmpty) u.city,
+      ?provider.city,
     }.toList()..sort();
     if (cities.isEmpty) {
-      return const Scaffold(
-        body: Center(child: Text('No university cities available.')),
+      return Scaffold(
+        appBar: AppBar(title: const Text('Places')),
+        body: const EmptyView(
+          icon: Icons.place,
+          message: 'No university cities available yet.',
+        ),
       );
     }
-    if (!cities.contains(_city)) {
-      _city = placesStore.value.firstOrNull?.city ?? cities.first;
+    final city = provider.city;
+    if (city == null) {
+      // First visit: start with the first city once this frame is built.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => provider.setCity(cities.first),
+      );
+      return const Scaffold(body: LoadingView(message: 'Loading places…'));
     }
-    return ValueListenableBuilder<List<Place>>(
-      valueListenable: placesStore,
-      builder: (context, places, _) {
-        final visible = places
-            .where(
-              (p) =>
-                  p.city == _city &&
-                  (_category == null || p.category == _category),
+    final visible = provider.visiblePlaces;
+    final showList = !provider.isLoading && provider.error == null;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Places')),
+      floatingActionButton: showList && visible.isNotEmpty
+          ? FloatingActionButton.extended(
+              onPressed: () => _addPlace(context),
+              icon: const Icon(Icons.add),
+              label: const Text('Add place'),
             )
-            .toList();
-        return Scaffold(
-          appBar: AppBar(title: const Text('Places')),
-          floatingActionButton: visible.isEmpty
-              ? null
-              : FloatingActionButton.extended(
-                  onPressed: _addPlace,
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add place'),
+          : null,
+      body: SafeArea(
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: _Filters(provider: provider, city: city, cities: cities),
+            ),
+            if (provider.isLoading)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: LoadingView(message: 'Loading places…'),
+              )
+            else if (provider.error != null)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: ErrorView(
+                  title: 'Could not load places',
+                  message: 'Check your connection and try again.',
+                  onRetry: provider.retry,
                 ),
-          body: SafeArea(
-            child: CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(child: _filters(cities)),
-                if (visible.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: _EmptyState(
-                      city: _city,
-                      category: _category,
-                      onAdd: _addPlace,
-                    ),
-                  )
-                else
-                  SliverPadding(
-                    // Bottom space keeps the last card clear of the button.
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      0,
-                      AppSpacing.md,
-                      96,
-                    ),
-                    sliver: SliverList.separated(
-                      itemCount: visible.length,
-                      separatorBuilder: (_, _) =>
-                          const SizedBox(height: AppSpacing.sm),
-                      itemBuilder: (context, i) => Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 560),
-                          child: PlaceCard(
-                            key: ValueKey(visible[i].id),
-                            place: visible[i],
-                            onRemove: () => _remove(visible[i]),
-                          ),
+              )
+            else if (visible.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: EmptyView(
+                  icon: Icons.place,
+                  message: provider.category == null
+                      ? 'No places rated in $city yet.'
+                      : 'No ${provider.category!.label} places rated in '
+                            '$city yet.',
+                  actionLabel: 'Add place',
+                  onAction: () => _addPlace(context),
+                ),
+              )
+            else
+              SliverPadding(
+                // Bottom space keeps the last card clear of the button.
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  0,
+                  AppSpacing.md,
+                  96,
+                ),
+                sliver: SliverList.separated(
+                  itemCount: visible.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: AppSpacing.sm),
+                  itemBuilder: (context, i) {
+                    final place = visible[i];
+                    return Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 560),
+                        child: PlaceCard(
+                          key: ValueKey(place.id),
+                          place: place,
                         ),
                       ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
+}
 
-  Widget _filters(List<String> cities) {
+class _Filters extends StatelessWidget {
+  const _Filters({
+    required this.provider,
+    required this.city,
+    required this.cities,
+  });
+  final PlacesProvider provider;
+  final String city;
+  final List<String> cities;
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           DropdownButtonFormField<String>(
-            key: ValueKey(_city),
-            initialValue: _city,
+            key: ValueKey(city),
+            initialValue: city,
             isExpanded: true,
             decoration: InputDecoration(
               labelText: 'City',
@@ -157,11 +162,11 @@ class _PlacesScreenState extends State<PlacesScreen> {
               ),
             ),
             items: [
-              for (final city in cities)
-                DropdownMenuItem(value: city, child: Text(city)),
+              for (final c in cities)
+                DropdownMenuItem(value: c, child: Text(c)),
             ],
             onChanged: (city) {
-              if (city != null) setState(() => _city = city);
+              if (city != null) provider.setCity(city);
             },
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -180,46 +185,8 @@ class _PlacesScreenState extends State<PlacesScreen> {
 
   Widget _chip(String label, PlaceCategory? value) => ChoiceChip(
     label: Text(label),
-    selected: _category == value,
+    selected: provider.category == value,
     showCheckmark: false,
-    onSelected: (_) => setState(() => _category = value),
-  );
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({
-    required this.city,
-    required this.category,
-    required this.onAdd,
-  });
-  final String city;
-  final PlaceCategory? category;
-  final VoidCallback onAdd;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(AppSpacing.lg),
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(Icons.place, size: 48, color: Theme.of(context).colorScheme.error),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          category == null
-              ? 'No places rated in $city yet.'
-              : 'No ${category!.label} places rated in $city yet.',
-          style: AppTextStyles.body.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: AppSpacing.md),
-        OutlinedButton.icon(
-          onPressed: onAdd,
-          icon: const Icon(Icons.add),
-          label: const Text('Add place'),
-        ),
-      ],
-    ),
+    onSelected: (_) => provider.setCategory(value),
   );
 }

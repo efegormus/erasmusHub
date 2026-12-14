@@ -1,4 +1,3 @@
-import '../fixtures/place_data.dart';
 import '../fixtures/student_data.dart';
 
 import 'package:erasmus_hub/app.dart';
@@ -70,7 +69,6 @@ Future<GoRouter> pumpApp(
   await tester.pumpWidget(
     AppProviders(
       key: UniqueKey(),
-      initialPlaces: kPlaceholderPlaces,
       matchStudents: kPlaceholderStudents,
       preferencesService: preferencesService ?? FakePreferencesService(),
       linkLauncher: linkLauncher ?? FakeLinkLauncher(),

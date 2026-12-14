@@ -1,7 +1,5 @@
-import '../features/places/places_store.dart';
 import '../models/university.dart';
 import '../models/student.dart';
-import '../models/place.dart';
 import '../models/post.dart';
 
 import 'dart:async';
@@ -43,7 +41,6 @@ class AppProviders extends StatelessWidget {
     this.profileRepository,
     this.preferencesService,
     this.linkLauncher,
-    this.initialPlaces = const [],
     this.matchStudents,
     this.universityRepository,
     this.postRepository,
@@ -55,7 +52,6 @@ class AppProviders extends StatelessWidget {
   final AuthRepository? authRepository;
   final ProfileRepository? profileRepository;
   final PreferencesService? preferencesService;
-  final List<Place> initialPlaces;
   final List<Student>? matchStudents;
   final LinkLauncher? linkLauncher;
   final UniversityRepository? universityRepository;
@@ -115,10 +111,6 @@ class AppProviders extends StatelessWidget {
           context.read<UniversityRepository>().watchUniversities,
         ),
         catchError: (_, _) => const [],
-      ),
-      ChangeNotifierProxyProvider<SessionProvider, PlacesStore>(
-        create: (_) => PlacesStore(initialPlaces),
-        update: (_, session, store) => store!..bind(session.session?.uid),
       ),
       StreamProvider<AsyncSnapshot<List<Post>>>(
         initialData: const AsyncSnapshot.waiting(),
