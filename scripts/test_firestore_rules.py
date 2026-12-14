@@ -102,9 +102,11 @@ class OwnerRulesTest(unittest.TestCase):
     def test_03_global_user_listing_and_other_collections_stay_closed(self):
         uid, token = self.accounts[0]
         for caller in (token, None):
-            for collection in ('users', 'places', 'reports'):
+            # places is open to signed-in users now (see test_09), so an
+            # unknown collection checks the closed default instead.
+            for collection in ('users', 'reports', 'unknown'):
                 self.assert_status(403, 'GET', collection, caller)
-            for path in ('places/place1',
+            for path in ('unknown/doc1',
                          f'users/{uid}/private/secret',
                          f'users/{uid}/experiences/erasmus/notes/note1'):
                 for method in ('GET', 'PATCH', 'DELETE'):
@@ -245,9 +247,38 @@ class OwnerRulesTest(unittest.TestCase):
             self.assert_status(200, 'GET', path, token)
             self.assert_status(200, 'GET', 'places', token)
         self.assert_status(403, 'GET', path, None)
-        self.assert_status(403, 'PATCH', path, alice, self.fields(**valid))
         self.assert_status(403, 'DELETE', path, bob)
         self.assert_status(200, 'DELETE', path, alice)
+
+    def test_10_place_owner_can_edit_and_links_are_checked(self):
+        alice_uid, alice = self.accounts[0]
+        bob_uid, bob = self.accounts[1]
+        valid = dict(name='Dok Coffee', city='Delft', category='cafe',
+                     rating=4, addedBy='Alice', ownerId=alice_uid)
+        path = 'places/place2'
+        maps = 'https://maps.app.goo.gl/abc123'
+        self.assert_status(200, 'PATCH', path, alice,
+                           self.fields(**valid, mapsUrl=maps,
+                                       imageUrl='https://example.com/a.jpg'))
+        edited = dict(valid, name='Dok Coffee Bar', rating=5)
+        self.assert_status(200, 'PATCH', path, alice, self.fields(**edited))
+        self.assert_status(200, 'PATCH', path, alice, self.fields(
+            **edited, mapsUrl='https://www.google.com/maps/place/Delft'))
+        self.assert_status(403, 'PATCH', path, bob, self.fields(**edited))
+        self.assert_status(403, 'PATCH', path, None, self.fields(**edited))
+        self.assert_status(403, 'PATCH', path, alice,
+                           self.fields(**dict(edited, ownerId=bob_uid)))
+        for bad in ('http://maps.app.goo.gl/x', 'https://evil.com/maps',
+                    'https://google.com.evil.com/maps'):
+            with self.subTest(mapsUrl=bad):
+                self.assert_status(403, 'PATCH', path, alice,
+                                   self.fields(**edited, mapsUrl=bad))
+                self.assert_status(403, 'PATCH', 'places/bad-maps', alice,
+                                   self.fields(**valid, mapsUrl=bad))
+        self.assert_status(403, 'PATCH', path, alice,
+                           self.fields(**edited, imageUrl='http://example.com/a.jpg'))
+        self.assert_status(403, 'PATCH', path, alice,
+                           self.fields(**edited, extra='x'))
 
 
 if __name__ == '__main__':

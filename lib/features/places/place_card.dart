@@ -10,10 +10,22 @@ import '../../shared/widgets/star_rating.dart';
 /// thumbnail, name, "Category · City" and the star rating with its number.
 /// The remove action covers the "Card with a working remove" requirement.
 class PlaceCard extends StatelessWidget {
-  const PlaceCard({super.key, required this.place, this.onRemove});
+  const PlaceCard({
+    super.key,
+    required this.place,
+    this.onRemove,
+    this.onEdit,
+    this.onOpenMap,
+  });
 
   final Place place;
   final VoidCallback? onRemove;
+
+  /// Shown only to the student who added the place.
+  final VoidCallback? onEdit;
+
+  /// Shown when the place has a Google Maps link.
+  final VoidCallback? onOpenMap;
 
   @override
   Widget build(BuildContext context) {
@@ -68,15 +80,38 @@ class PlaceCard extends StatelessWidget {
                     ),
                   ),
                 ],
+                if (onOpenMap != null)
+                  TextButton.icon(
+                    onPressed: onOpenMap,
+                    icon: const Icon(Icons.map_outlined, size: 18),
+                    label: const Text('Open in Google Maps'),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
               ],
             ),
           ),
-          if (onRemove != null)
-            IconButton(
-              tooltip: 'Remove ${place.name}',
-              icon: const Icon(Icons.delete_outline),
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              onPressed: onRemove,
+          if (onEdit != null || onRemove != null)
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (onEdit != null)
+                  IconButton(
+                    tooltip: 'Edit ${place.name}',
+                    icon: const Icon(Icons.edit_outlined),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    onPressed: onEdit,
+                  ),
+                if (onRemove != null)
+                  IconButton(
+                    tooltip: 'Remove ${place.name}',
+                    icon: const Icon(Icons.delete_outline),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    onPressed: onRemove,
+                  ),
+              ],
             ),
         ],
       ),

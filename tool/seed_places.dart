@@ -26,6 +26,7 @@ const List<Place> seedPlaces = [
     rating: 4.5,
     addedBy: 'Rümeysa Ş.',
     comment: 'Great flat white, quiet in the mornings.',
+    mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Dok+Coffee+Delft',
   ),
   Place(
     id: 'demo-p2',
@@ -44,6 +45,7 @@ const List<Place> seedPlaces = [
     category: PlaceCategory.sights,
     rating: 5,
     addedBy: 'Rümeysa Ş.',
+    mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Oude+Kerk+Delft',
   ),
   Place(
     id: 'demo-p4',

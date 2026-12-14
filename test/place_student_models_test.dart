@@ -45,6 +45,30 @@ void main() {
       expect(place.createdAt, isNull);
     });
 
+    test('mapsUrl round-trips and copyWith can clear links', () {
+      const place = Place(
+        id: 'p1',
+        name: 'Dok Coffee',
+        city: 'Delft',
+        category: PlaceCategory.cafe,
+        rating: 4,
+        addedBy: 'A',
+        ownerId: 'uid-1',
+        imageUrl: 'https://example.com/p.jpg',
+        mapsUrl: 'https://maps.app.goo.gl/abc',
+      );
+      expect(Place.fromMap(place.toMap(), 'p1').mapsUrl, place.mapsUrl);
+      expect(Place.fromMap({}, 'x').mapsUrl, isNull);
+
+      final edited = place.copyWith(name: 'Dok', mapsUrl: '', rating: 5);
+      expect(edited.name, 'Dok');
+      expect(edited.rating, 5);
+      expect(edited.mapsUrl, isNull);
+      expect(edited.imageUrl, place.imageUrl);
+      expect(edited.ownerId, 'uid-1');
+      expect(edited.toMap().containsKey('mapsUrl'), isFalse);
+    });
+
     test('rating outside 0-5 is clamped and ints are accepted', () {
       expect(Place.fromMap({'rating': 9}, 'a').rating, 5);
       expect(Place.fromMap({'rating': 3}, 'b').rating, 3.0);

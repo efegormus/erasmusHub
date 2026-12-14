@@ -14,11 +14,17 @@ import '../../shared/widgets/app_snack_bar.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/loading_view.dart';
 import '../../shared/widgets/star_rating.dart';
+import 'place_links.dart';
 
 /// Add place (11): name, city, category, star rating and an optional
 /// comment, with inline errors and a "Place added" dialog (wireframe page 12).
+/// Optional photo and Google Maps links. With [initial] the same form edits
+/// the student's own place instead.
 class AddPlaceScreen extends StatefulWidget {
-  const AddPlaceScreen({super.key});
+  const AddPlaceScreen({super.key, this.initial});
+
+  /// The place being edited; null when adding a new one.
+  final Place? initial;
 
   @override
   State<AddPlaceScreen> createState() => _AddPlaceScreenState();
@@ -28,15 +34,36 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _comment = TextEditingController();
+  final _photo = TextEditingController();
+  final _maps = TextEditingController();
   String? _city;
   PlaceCategory? _category;
   int _rating = 0;
   bool _saving = false;
 
+  bool get _editing => widget.initial != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final place = widget.initial;
+    if (place != null) {
+      _name.text = place.name;
+      _comment.text = place.comment;
+      _photo.text = place.imageUrl ?? '';
+      _maps.text = place.mapsUrl ?? '';
+      _city = place.city;
+      _category = place.category;
+      _rating = place.rating.round().clamp(1, 5);
+    }
+  }
+
   @override
   void dispose() {
     _name.dispose();
     _comment.dispose();
+    _photo.dispose();
+    _maps.dispose();
     super.dispose();
   }
 
@@ -44,7 +71,10 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
       value == null || value.trim().isEmpty ? 'Place name is required.' : null;
 
   void _close([Place? added]) {
-    if (context.canPop()) {
+    if (_editing) {
+      // Edit is opened with Navigator.push from the Places list.
+      Navigator.of(context).pop();
+    } else if (context.canPop()) {
       context.pop(added);
     } else {
       context.go(AppRoutes.places);
@@ -56,6 +86,7 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
   Future<void> _save() async {
     if (_saving || !_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
+    if (_editing) return _saveChanges();
     setState(() => _saving = true);
     final places = context.read<PlacesProvider>();
     final addedBy = context.read<ProfileProvider>().profile?.name ?? '';
@@ -68,6 +99,8 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
         rating: _rating,
         addedBy: addedBy,
         comment: _comment.text,
+        imageUrl: _photo.text,
+        mapsUrl: _maps.text,
       );
     } catch (_) {
       if (mounted) {
@@ -108,6 +141,37 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
     if (mounted) _close(place);
   }
 
+  /// Edit mode: saves the changes through PlacesProvider and goes back to
+  /// the list, which updates from the Firestore stream.
+  Future<void> _saveChanges() async {
+    setState(() => _saving = true);
+    try {
+      await context.read<PlacesProvider>().updatePlace(
+        widget.initial!,
+        name: _name.text,
+        city: _city!,
+        category: _category!,
+        rating: _rating,
+        comment: _comment.text,
+        imageUrl: _photo.text,
+        mapsUrl: _maps.text,
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() => _saving = false);
+        showAppSnackBar(
+          context,
+          message: 'Could not save your changes. Please try again.',
+          isError: true,
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    showAppSnackBar(context, message: 'Changes saved');
+    _close();
+  }
+
   InputDecoration _dropdownDecoration(String hint) => InputDecoration(
     hintText: hint,
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -129,7 +193,7 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
     );
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Add place'),
+        title: Text(_editing ? 'Edit place' : 'Add place'),
         automaticallyImplyLeading: false,
         leading: BackButton(onPressed: _close),
       ),
@@ -211,9 +275,29 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
                       controller: _comment,
                       maxLines: 3,
                     ),
+                    const SizedBox(height: AppSpacing.md),
+                    AppTextField(
+                      label: 'Google Maps link (optional)',
+                      hintText: 'https://maps.app.goo.gl/…',
+                      controller: _maps,
+                      keyboardType: TextInputType.url,
+                      validator: validateMapsUrl,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    AppTextField(
+                      label: 'Photo link (optional)',
+                      hintText: 'https://…',
+                      controller: _photo,
+                      keyboardType: TextInputType.url,
+                      validator: validatePhotoUrl,
+                    ),
                     const SizedBox(height: AppSpacing.lg),
                     AppButton(
-                      label: _saving ? 'Saving…' : 'Save place',
+                      label: _saving
+                          ? 'Saving…'
+                          : _editing
+                          ? 'Save changes'
+                          : 'Save place',
                       onPressed: _saving ? null : _save,
                     ),
                   ],

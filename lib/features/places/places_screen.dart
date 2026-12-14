@@ -7,11 +7,14 @@ import '../../core/theme/app_spacing.dart';
 import '../../models/place.dart';
 import '../../models/university.dart';
 import '../../providers/places_provider.dart';
+import '../../services/link_launcher.dart';
 import '../../shared/widgets/app_snack_bar.dart';
 import '../../shared/widgets/empty_view.dart';
 import '../../shared/widgets/error_view.dart';
 import '../../shared/widgets/loading_view.dart';
+import 'add_place_screen.dart';
 import 'place_card.dart';
+import 'place_links.dart';
 
 /// Places (10): places rated by students in the selected city, filtered by
 /// category (wireframe page 11). The list comes from PlacesProvider, which
@@ -24,6 +27,24 @@ class PlacesScreen extends StatelessWidget {
     // Show the list the new place was added to.
     if (added != null && context.mounted) {
       await context.read<PlacesProvider>().showCity(added.city);
+    }
+  }
+
+  /// Opens the same form in edit mode on top of the tab bar.
+  Future<void> _edit(BuildContext context, Place place) =>
+      Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute<void>(builder: (_) => AddPlaceScreen(initial: place)),
+      );
+
+  /// Opens the Google Maps link in the Maps app or the browser.
+  Future<void> _openMap(BuildContext context, Uri uri) async {
+    final opened = await context.read<LinkLauncher>().open(uri);
+    if (!opened && context.mounted) {
+      showAppSnackBar(
+        context,
+        message: 'Could not open Google Maps.',
+        isError: true,
+      );
     }
   }
 
@@ -151,6 +172,7 @@ class PlacesScreen extends StatelessWidget {
                       const SizedBox(height: AppSpacing.sm),
                   itemBuilder: (context, i) {
                     final place = visible[i];
+                    final mapsUri = googleMapsUri(place.mapsUrl);
                     return Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 560),
@@ -161,6 +183,12 @@ class PlacesScreen extends StatelessWidget {
                           onRemove: provider.canDelete(place)
                               ? () => _delete(context, place)
                               : null,
+                          onEdit: provider.canEdit(place)
+                              ? () => _edit(context, place)
+                              : null,
+                          onOpenMap: mapsUri == null
+                              ? null
+                              : () => _openMap(context, mapsUri),
                         ),
                       ),
                     );

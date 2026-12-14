@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'support/fake_backend.dart';
 import 'support/fake_place_repository.dart';
 import 'support/fake_preferences.dart';
 import 'support/pump_app.dart';
@@ -225,7 +226,7 @@ void main() {
     );
     await tester.ensureVisible(find.byTooltip('Rate 4 of 5 stars'));
     await tester.tap(find.byTooltip('Rate 4 of 5 stars'));
-    await tester.enterText(find.byType(TextFormField).last, 'Cinnamon buns');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Cinnamon buns');
     await tester.ensureVisible(save);
     await tester.tap(save);
     await tester.pumpAndSettle();
@@ -280,5 +281,144 @@ void main() {
     );
     expect(find.text('Place added'), findsNothing);
     expect(find.text('Fika Corner'), findsOneWidget);
+  });
+
+  testWidgets('The owner edits a place and adds a Google Maps link', (
+    tester,
+  ) async {
+    largePhone(tester);
+    final repository = FakePlaceRepository.withSeed();
+    await pumpApp(
+      tester,
+      path: '/places',
+      placeRepository: repository,
+      preferencesService: delft(),
+    );
+    // Only the test user's own place (Dok Coffee) can be edited.
+    expect(find.byTooltip('Edit Oude Kerk'), findsNothing);
+    await tester.tap(find.byTooltip('Edit Dok Coffee'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit place'), findsOneWidget);
+    final fields = find.byType(TextFormField);
+    expect(
+      tester.widget<TextFormField>(fields.first).controller!.text,
+      'Dok Coffee',
+    );
+
+    await tester.enterText(fields.first, 'Dok Coffee Bar');
+    await tester.enterText(fields.at(2), 'https://maps.app.goo.gl/dok123');
+    final save = find.widgetWithText(FilledButton, 'Save changes');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit place'), findsNothing);
+    expect(find.text('Changes saved'), findsOneWidget);
+    expect(find.text('Dok Coffee Bar'), findsOneWidget);
+    final saved = repository.places.firstWhere((p) => p.id == 'demo-p1');
+    expect(saved.name, 'Dok Coffee Bar');
+    expect(saved.mapsUrl, 'https://maps.app.goo.gl/dok123');
+    expect(saved.ownerId, 'test-user');
+    expect(saved.city, 'Delft');
+  });
+
+  testWidgets('A failed edit keeps the form open with an error', (
+    tester,
+  ) async {
+    largePhone(tester);
+    final repository = FakePlaceRepository.withSeed();
+    await pumpApp(
+      tester,
+      path: '/places',
+      placeRepository: repository,
+      preferencesService: delft(),
+    );
+    await tester.tap(find.byTooltip('Edit Dok Coffee'));
+    await tester.pumpAndSettle();
+    repository.actionError = Exception('offline');
+    final save = find.widgetWithText(FilledButton, 'Save changes');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Could not save your changes. Please try again.'),
+      findsOneWidget,
+    );
+    expect(find.text('Edit place'), findsOneWidget);
+  });
+
+  testWidgets('Open in Google Maps hands the link to the launcher', (
+    tester,
+  ) async {
+    largePhone(tester);
+    final launcher = FakeLinkLauncher();
+    await pumpApp(
+      tester,
+      path: '/places',
+      preferencesService: delft(),
+      linkLauncher: launcher,
+    );
+    // The seed gives Dok Coffee and Oude Kerk a Maps link, the rest none.
+    expect(find.text('Open in Google Maps'), findsNWidgets(2));
+    await tester.tap(find.text('Open in Google Maps').first);
+    await tester.pumpAndSettle();
+    expect(launcher.opened, hasLength(1));
+    expect(launcher.opened.single.host, 'www.google.com');
+  });
+
+  testWidgets('A Maps link that cannot open shows an error', (tester) async {
+    largePhone(tester);
+    await pumpApp(
+      tester,
+      path: '/places',
+      preferencesService: delft(),
+      linkLauncher: FakeLinkLauncher(result: false),
+    );
+    await tester.tap(find.text('Open in Google Maps').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Could not open Google Maps.'), findsOneWidget);
+  });
+
+  testWidgets('Add place checks and saves the optional links', (tester) async {
+    largePhone(tester);
+    final repository = FakePlaceRepository.withSeed();
+    await pumpApp(tester, path: '/places/new', placeRepository: repository);
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.first, 'Fika Corner');
+    await pickFromDropdown<String>(
+      tester,
+      find.byType(DropdownButtonFormField<String>),
+      'Uppsala',
+    );
+    await pickFromDropdown<PlaceCategory>(
+      tester,
+      find.byType(DropdownButtonFormField<PlaceCategory>),
+      'Café',
+    );
+    await tester.ensureVisible(find.byTooltip('Rate 5 of 5 stars'));
+    await tester.tap(find.byTooltip('Rate 5 of 5 stars'));
+    await tester.enterText(fields.at(2), 'https://bing.com/maps/fika');
+    await tester.enterText(fields.at(3), 'http://example.com/fika.jpg');
+    final save = find.widgetWithText(FilledButton, 'Save place');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Use a Google Maps link (google.com/maps or maps.app.goo.gl).'),
+      findsOneWidget,
+    );
+    expect(find.text('Photo link must start with https://'), findsOneWidget);
+    expect(find.text('Place added'), findsNothing);
+
+    await tester.enterText(fields.at(2), 'https://maps.app.goo.gl/fika1');
+    await tester.enterText(fields.at(3), 'https://example.com/fika.jpg');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('Place added'), findsOneWidget);
+    final saved = repository.places.first;
+    expect(saved.mapsUrl, 'https://maps.app.goo.gl/fika1');
+    expect(saved.imageUrl, 'https://example.com/fika.jpg');
   });
 }

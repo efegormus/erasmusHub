@@ -28,6 +28,7 @@ class FakePlaceRepository implements PlaceRepository {
             ownerId: p.id == 'demo-p1' ? ownerId : 'someone-else',
             comment: p.comment,
             imageUrl: p.imageUrl,
+            mapsUrl: p.mapsUrl,
           ),
       ]);
 
@@ -76,10 +77,20 @@ class FakePlaceRepository implements PlaceRepository {
         ownerId: place.ownerId,
         comment: place.comment,
         imageUrl: place.imageUrl,
+        mapsUrl: place.mapsUrl,
       ),
     );
     _changes.add(null);
     return id;
+  }
+
+  @override
+  Future<void> updatePlace(Place place) async {
+    _check();
+    final index = places.indexWhere((p) => p.id == place.id);
+    if (index < 0) throw StateError('No place ${place.id}');
+    places[index] = place;
+    _changes.add(null);
   }
 
   @override

@@ -26,6 +26,7 @@ class Place {
     this.ownerId = '',
     this.comment = '',
     this.imageUrl,
+    this.mapsUrl,
     this.createdAt,
   }) : assert(rating >= 0 && rating <= 5);
 
@@ -51,6 +52,9 @@ class Place {
   /// is missing or fails to load.
   final String? imageUrl;
 
+  /// Optional Google Maps link (google.com/maps or maps.app.goo.gl).
+  final String? mapsUrl;
+
   /// Set by the server when the place is saved. Null until then.
   final DateTime? createdAt;
 
@@ -65,6 +69,7 @@ class Place {
 
     final rating = map['rating'];
     final imageUrl = text('imageUrl');
+    final mapsUrl = text('mapsUrl');
     final createdAt = map['createdAt'];
     return Place(
       id: id,
@@ -76,6 +81,7 @@ class Place {
       ownerId: text('ownerId'),
       comment: text('comment'),
       imageUrl: imageUrl.isEmpty ? null : imageUrl,
+      mapsUrl: mapsUrl.isEmpty ? null : mapsUrl,
       // Firestore returns a Timestamp; checked by name so this model stays
       // free of the Firebase SDK.
       createdAt: createdAt is DateTime
@@ -97,7 +103,36 @@ class Place {
     'ownerId': ownerId,
     'comment': comment,
     if (imageUrl != null) 'imageUrl': imageUrl,
+    if (mapsUrl != null) 'mapsUrl': mapsUrl,
   };
+
+  /// Copy with the fields a student can edit. Pass an empty string to clear
+  /// [imageUrl] or [mapsUrl].
+  Place copyWith({
+    String? name,
+    String? city,
+    PlaceCategory? category,
+    double? rating,
+    String? comment,
+    String? imageUrl,
+    String? mapsUrl,
+  }) {
+    String? link(String? value, String? current) =>
+        value == null ? current : (value.trim().isEmpty ? null : value.trim());
+    return Place(
+      id: id,
+      name: name ?? this.name,
+      city: city ?? this.city,
+      category: category ?? this.category,
+      rating: rating ?? this.rating,
+      addedBy: addedBy,
+      ownerId: ownerId,
+      comment: comment ?? this.comment,
+      imageUrl: link(imageUrl, this.imageUrl),
+      mapsUrl: link(mapsUrl, this.mapsUrl),
+      createdAt: createdAt,
+    );
+  }
 
   bool isOwnedBy(String? uid) =>
       uid != null && uid.isNotEmpty && ownerId == uid;
