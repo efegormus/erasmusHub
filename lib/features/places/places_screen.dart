@@ -12,6 +12,7 @@ import '../../shared/widgets/app_snack_bar.dart';
 import '../../shared/widgets/empty_view.dart';
 import '../../shared/widgets/error_view.dart';
 import '../../shared/widgets/loading_view.dart';
+import 'add_place_screen.dart';
 import 'place_card.dart';
 import 'place_links.dart';
 
@@ -28,6 +29,12 @@ class PlacesScreen extends StatelessWidget {
       await context.read<PlacesProvider>().showCity(added.city);
     }
   }
+
+  /// Opens the same form in edit mode on top of the tab bar.
+  Future<void> _edit(BuildContext context, Place place) =>
+      Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute<void>(builder: (_) => AddPlaceScreen(initial: place)),
+      );
 
   /// Opens the Google Maps link in the Maps app or the browser.
   Future<void> _openMap(BuildContext context, Uri uri) async {
@@ -175,6 +182,9 @@ class PlacesScreen extends StatelessWidget {
                           // Only the student who added a place can delete it.
                           onRemove: provider.canDelete(place)
                               ? () => _delete(context, place)
+                              : null,
+                          onEdit: provider.canEdit(place)
+                              ? () => _edit(context, place)
                               : null,
                           onOpenMap: mapsUri == null
                               ? null

@@ -14,11 +14,15 @@ class PlaceCard extends StatelessWidget {
     super.key,
     required this.place,
     this.onRemove,
+    this.onEdit,
     this.onOpenMap,
   });
 
   final Place place;
   final VoidCallback? onRemove;
+
+  /// Shown only to the student who added the place.
+  final VoidCallback? onEdit;
 
   /// Shown when the place has a Google Maps link.
   final VoidCallback? onOpenMap;
@@ -89,12 +93,25 @@ class PlaceCard extends StatelessWidget {
               ],
             ),
           ),
-          if (onRemove != null)
-            IconButton(
-              tooltip: 'Remove ${place.name}',
-              icon: const Icon(Icons.delete_outline),
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              onPressed: onRemove,
+          if (onEdit != null || onRemove != null)
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (onEdit != null)
+                  IconButton(
+                    tooltip: 'Edit ${place.name}',
+                    icon: const Icon(Icons.edit_outlined),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    onPressed: onEdit,
+                  ),
+                if (onRemove != null)
+                  IconButton(
+                    tooltip: 'Remove ${place.name}',
+                    icon: const Icon(Icons.delete_outline),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    onPressed: onRemove,
+                  ),
+              ],
             ),
         ],
       ),

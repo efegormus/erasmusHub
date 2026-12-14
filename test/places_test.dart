@@ -283,6 +283,71 @@ void main() {
     expect(find.text('Fika Corner'), findsOneWidget);
   });
 
+  testWidgets('The owner edits a place and adds a Google Maps link', (
+    tester,
+  ) async {
+    largePhone(tester);
+    final repository = FakePlaceRepository.withSeed();
+    await pumpApp(
+      tester,
+      path: '/places',
+      placeRepository: repository,
+      preferencesService: delft(),
+    );
+    // Only the test user's own place (Dok Coffee) can be edited.
+    expect(find.byTooltip('Edit Oude Kerk'), findsNothing);
+    await tester.tap(find.byTooltip('Edit Dok Coffee'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit place'), findsOneWidget);
+    final fields = find.byType(TextFormField);
+    expect(
+      tester.widget<TextFormField>(fields.first).controller!.text,
+      'Dok Coffee',
+    );
+
+    await tester.enterText(fields.first, 'Dok Coffee Bar');
+    await tester.enterText(fields.at(2), 'https://maps.app.goo.gl/dok123');
+    final save = find.widgetWithText(FilledButton, 'Save changes');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit place'), findsNothing);
+    expect(find.text('Changes saved'), findsOneWidget);
+    expect(find.text('Dok Coffee Bar'), findsOneWidget);
+    final saved = repository.places.firstWhere((p) => p.id == 'demo-p1');
+    expect(saved.name, 'Dok Coffee Bar');
+    expect(saved.mapsUrl, 'https://maps.app.goo.gl/dok123');
+    expect(saved.ownerId, 'test-user');
+    expect(saved.city, 'Delft');
+  });
+
+  testWidgets('A failed edit keeps the form open with an error', (
+    tester,
+  ) async {
+    largePhone(tester);
+    final repository = FakePlaceRepository.withSeed();
+    await pumpApp(
+      tester,
+      path: '/places',
+      placeRepository: repository,
+      preferencesService: delft(),
+    );
+    await tester.tap(find.byTooltip('Edit Dok Coffee'));
+    await tester.pumpAndSettle();
+    repository.actionError = Exception('offline');
+    final save = find.widgetWithText(FilledButton, 'Save changes');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Could not save your changes. Please try again.'),
+      findsOneWidget,
+    );
+    expect(find.text('Edit place'), findsOneWidget);
+  });
+
   testWidgets('Open in Google Maps hands the link to the launcher', (
     tester,
   ) async {
