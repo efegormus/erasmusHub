@@ -111,6 +111,8 @@ class PlacesProvider extends ChangeNotifier {
     required int rating,
     required String addedBy,
     String comment = '',
+    String imageUrl = '',
+    String mapsUrl = '',
   }) {
     final uid = _uid;
     if (uid == null) {
@@ -126,6 +128,39 @@ class PlacesProvider extends ChangeNotifier {
         addedBy: addedBy.trim().isEmpty ? 'Student' : addedBy.trim(),
         ownerId: uid,
         comment: comment.trim(),
+        imageUrl: imageUrl.trim().isEmpty ? null : imageUrl.trim(),
+        mapsUrl: mapsUrl.trim().isEmpty ? null : mapsUrl.trim(),
+      ),
+    );
+  }
+
+  /// Only the student who added a place can edit it.
+  bool canEdit(Place place) => place.isOwnedBy(_uid);
+
+  /// Saves the edited fields of the signed-in user's own place. The list
+  /// updates from the Firestore stream. An empty link removes that link.
+  Future<void> updatePlace(
+    Place place, {
+    required String name,
+    required String city,
+    required PlaceCategory category,
+    required int rating,
+    String comment = '',
+    String imageUrl = '',
+    String mapsUrl = '',
+  }) {
+    if (!canEdit(place)) {
+      return Future.error(StateError('You can only edit your own places.'));
+    }
+    return _repository.updatePlace(
+      place.copyWith(
+        name: name.trim(),
+        city: city,
+        category: category,
+        rating: rating.toDouble(),
+        comment: comment.trim(),
+        imageUrl: imageUrl,
+        mapsUrl: mapsUrl,
       ),
     );
   }
