@@ -19,6 +19,9 @@ import '../services/firebase_services.dart';
 import '../services/firestore_profile_repository.dart';
 import '../services/firestore_university_repository.dart';
 import '../services/firestore_post_repository.dart';
+import '../services/firestore_place_repository.dart';
+import '../services/repositories/place_repository.dart';
+import 'places_provider.dart';
 import '../services/repositories/auth_repository.dart';
 import '../services/repositories/post_repository.dart';
 import '../services/repositories/profile_repository.dart';
@@ -44,6 +47,7 @@ class AppProviders extends StatelessWidget {
     this.matchStudents,
     this.universityRepository,
     this.postRepository,
+    this.placeRepository,
   });
 
   final FirebaseServices services;
@@ -56,6 +60,7 @@ class AppProviders extends StatelessWidget {
   final LinkLauncher? linkLauncher;
   final UniversityRepository? universityRepository;
   final PostRepository? postRepository;
+  final PlaceRepository? placeRepository;
 
   @override
   Widget build(BuildContext context) => MultiProvider(
@@ -145,6 +150,20 @@ class AppProviders extends StatelessWidget {
             UniversityProvider(context.read<UniversityRepository>()),
         update: (context, session, universities) =>
             universities!..bindUser(session.session?.uid),
+      ),
+      Provider<PlaceRepository>(
+        create: (context) =>
+            placeRepository ??
+            FirestorePlaceRepository(context.read<FirebaseFirestore>()),
+      ),
+      ChangeNotifierProxyProvider<SessionProvider, PlacesProvider>(
+        // bindUser starts the Places listener only for a signed-in user.
+        create: (context) => PlacesProvider(
+          context.read<PlaceRepository>(),
+          context.read<PreferencesService>(),
+        ),
+        update: (context, session, places) =>
+            places!..bindUser(session.session?.uid),
       ),
     ],
     child: child,
