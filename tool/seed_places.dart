@@ -19,7 +19,6 @@ import 'package:flutter/material.dart';
 const List<Place> seedPlaces = [
   Place(
     id: 'demo-p1',
-    imageUrl: 'https://picsum.photos/seed/erasmushub-p1/160/160',
     name: 'Dok Coffee',
     city: 'Delft',
     category: PlaceCategory.cafe,
@@ -30,7 +29,6 @@ const List<Place> seedPlaces = [
   ),
   Place(
     id: 'demo-p2',
-    imageUrl: 'https://picsum.photos/seed/erasmushub-p2/160/160',
     name: 'Kantine Oost',
     city: 'Delft',
     category: PlaceCategory.food,
@@ -39,7 +37,6 @@ const List<Place> seedPlaces = [
   ),
   Place(
     id: 'demo-p3',
-    imageUrl: 'https://picsum.photos/seed/erasmushub-p3/160/160',
     name: 'Oude Kerk',
     city: 'Delft',
     category: PlaceCategory.sights,
@@ -49,7 +46,6 @@ const List<Place> seedPlaces = [
   ),
   Place(
     id: 'demo-p4',
-    imageUrl: 'https://picsum.photos/seed/erasmushub-p4/160/160',
     name: 'Café Kobus Kuch',
     city: 'Delft',
     category: PlaceCategory.cafe,
@@ -66,7 +62,6 @@ const List<Place> seedPlaces = [
   ),
   Place(
     id: 'demo-p6',
-    imageUrl: 'https://picsum.photos/seed/erasmushub-p6/160/160',
     name: 'Café Linné',
     city: 'Uppsala',
     category: PlaceCategory.cafe,
@@ -75,7 +70,6 @@ const List<Place> seedPlaces = [
   ),
   Place(
     id: 'demo-p7',
-    imageUrl: 'https://picsum.photos/seed/erasmushub-p7/160/160',
     name: 'Uppsala Cathedral',
     city: 'Uppsala',
     category: PlaceCategory.sights,
@@ -84,7 +78,6 @@ const List<Place> seedPlaces = [
   ),
   Place(
     id: 'demo-p8',
-    imageUrl: 'https://picsum.photos/seed/erasmushub-p8/160/160',
     name: 'Mercato Centrale',
     city: 'Milan',
     category: PlaceCategory.food,
@@ -93,7 +86,6 @@ const List<Place> seedPlaces = [
   ),
   Place(
     id: 'demo-p9',
-    imageUrl: 'https://picsum.photos/seed/erasmushub-p9/160/160',
     name: 'Café Central',
     city: 'Vienna',
     category: PlaceCategory.cafe,
