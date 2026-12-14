@@ -7,6 +7,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../models/place.dart';
 import '../../models/university.dart';
 import '../../providers/places_provider.dart';
+import '../../shared/widgets/app_snack_bar.dart';
 import '../../shared/widgets/empty_view.dart';
 import '../../shared/widgets/error_view.dart';
 import '../../shared/widgets/loading_view.dart';
@@ -23,6 +24,41 @@ class PlacesScreen extends StatelessWidget {
     // Show the list the new place was added to.
     if (added != null && context.mounted) {
       await context.read<PlacesProvider>().showCity(added.city);
+    }
+  }
+
+  Future<void> _delete(BuildContext context, Place place) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete place?'),
+        content: Text('${place.name} will be removed for everyone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await context.read<PlacesProvider>().deletePlace(place);
+      if (context.mounted) {
+        showAppSnackBar(context, message: '${place.name} deleted');
+      }
+    } catch (_) {
+      if (context.mounted) {
+        showAppSnackBar(
+          context,
+          message: 'Could not delete ${place.name}. Please try again.',
+          isError: true,
+        );
+      }
     }
   }
 
@@ -121,6 +157,10 @@ class PlacesScreen extends StatelessWidget {
                         child: PlaceCard(
                           key: ValueKey(place.id),
                           place: place,
+                          // Only the student who added a place can delete it.
+                          onRemove: provider.canDelete(place)
+                              ? () => _delete(context, place)
+                              : null,
                         ),
                       ),
                     );

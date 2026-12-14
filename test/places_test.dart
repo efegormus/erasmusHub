@@ -81,6 +81,59 @@ void main() {
     expect(find.widgetWithText(OutlinedButton, 'Add place'), findsOneWidget);
   });
 
+  testWidgets('Only the owner sees delete; deleting asks first', (
+    tester,
+  ) async {
+    largePhone(tester);
+    final repository = FakePlaceRepository.withSeed();
+    await pumpApp(
+      tester,
+      path: '/places',
+      placeRepository: repository,
+      preferencesService: delft(),
+    );
+
+    // demo-p1 (Dok Coffee) belongs to the test user, the others do not.
+    expect(find.byTooltip('Remove Dok Coffee'), findsOneWidget);
+    expect(find.byTooltip('Remove Oude Kerk'), findsNothing);
+
+    await tester.tap(find.byTooltip('Remove Dok Coffee'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete place?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dok Coffee'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Remove Dok Coffee'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dok Coffee'), findsNothing);
+    expect(find.text('Dok Coffee deleted'), findsOneWidget);
+    expect(repository.places.any((p) => p.id == 'demo-p1'), isFalse);
+  });
+
+  testWidgets('A failed delete shows an error SnackBar', (tester) async {
+    largePhone(tester);
+    final repository = FakePlaceRepository.withSeed()
+      ..actionError = Exception('offline');
+    await pumpApp(
+      tester,
+      path: '/places',
+      placeRepository: repository,
+      preferencesService: delft(),
+    );
+    await tester.tap(find.byTooltip('Remove Dok Coffee'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Could not delete Dok Coffee. Please try again.'),
+      findsOneWidget,
+    );
+    expect(find.text('Dok Coffee'), findsOneWidget);
+  });
+
   testWidgets('Places shows loading, then an error with retry', (tester) async {
     largePhone(tester);
     final repository = FakePlaceRepository.withSeed()..neverEmit = true;
@@ -193,6 +246,8 @@ void main() {
     expect(router.state.uri.path, '/places');
     expect(find.text('Fika Corner'), findsOneWidget);
     expect(find.text('Café · Uppsala'), findsWidgets);
+    // The new place is the user's own, so it can be deleted.
+    expect(find.byTooltip('Remove Fika Corner'), findsOneWidget);
   });
 
   testWidgets('Add place keeps the form and shows an error if saving fails', (
