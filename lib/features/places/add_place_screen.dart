@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-
 import 'package:provider/provider.dart';
 
-import '../../models/university.dart';
-import '../../shared/widgets/loading_view.dart';
-import '../../providers/profile_provider.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/place.dart';
+import '../../models/university.dart';
+import '../../providers/places_provider.dart';
+import '../../providers/profile_provider.dart';
 import '../../shared/widgets/app_button.dart';
+import '../../shared/widgets/app_snack_bar.dart';
 import '../../shared/widgets/app_text_field.dart';
+import '../../shared/widgets/loading_view.dart';
 import '../../shared/widgets/star_rating.dart';
-import 'places_store.dart';
 
 /// Add place (11): name, city, category, star rating and an optional
 /// comment, with inline errors and a "Place added" dialog (wireframe page 12).
@@ -31,6 +31,7 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
   String? _city;
   PlaceCategory? _category;
   int _rating = 0;
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -50,19 +51,46 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
     }
   }
 
+  /// Writes the place to Firestore through PlacesProvider. The Places list
+  /// updates by itself from the Firestore stream.
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_saving || !_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
+    setState(() => _saving = true);
+    final places = context.read<PlacesProvider>();
+    final addedBy = context.read<ProfileProvider>().profile?.name ?? '';
+    final String id;
+    try {
+      id = await places.addPlace(
+        name: _name.text,
+        city: _city!,
+        category: _category!,
+        rating: _rating,
+        addedBy: addedBy,
+        comment: _comment.text,
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() => _saving = false);
+        showAppSnackBar(
+          context,
+          message: 'Could not save the place. Please try again.',
+          isError: true,
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _saving = false);
     final place = Place(
-      id: 'p${DateTime.now().microsecondsSinceEpoch}',
+      id: id,
       name: _name.text.trim(),
       city: _city!,
       category: _category!,
       rating: _rating.toDouble(),
-      addedBy: context.read<ProfileProvider>().profile?.name ?? '',
-      comment: _comment.text.trim(),
+      addedBy: addedBy,
     );
-    context.read<PlacesStore>().add(place);
+    showAppSnackBar(context, message: '${place.name} saved');
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -87,9 +115,14 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Cities come from the host universities in Firestore.
     final hosts = context.watch<List<University>?>();
     if (hosts == null) return const Scaffold(body: LoadingView());
-    final cities = {for (final u in hosts) u.city, ?_city}.toList()..sort();
+    final cities = {
+      for (final u in hosts)
+        if (u.city.isNotEmpty) u.city,
+      ?_city,
+    }.toList()..sort();
     final errorStyle = TextStyle(
       color: Theme.of(context).colorScheme.error,
       fontSize: 12,
@@ -179,7 +212,10 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
                       maxLines: 3,
                     ),
                     const SizedBox(height: AppSpacing.lg),
-                    AppButton(label: 'Save place', onPressed: _save),
+                    AppButton(
+                      label: _saving ? 'Saving…' : 'Save place',
+                      onPressed: _saving ? null : _save,
+                    ),
                   ],
                 ),
               ),

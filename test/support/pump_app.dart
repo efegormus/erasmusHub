@@ -1,4 +1,3 @@
-import '../fixtures/place_data.dart';
 import '../fixtures/student_data.dart';
 
 import 'package:erasmus_hub/app.dart';
@@ -9,6 +8,7 @@ import 'package:erasmus_hub/core/router/app_router.dart';
 import 'package:erasmus_hub/providers/app_providers.dart';
 import 'package:erasmus_hub/services/firebase_services.dart';
 import 'package:erasmus_hub/services/repositories/auth_repository.dart';
+import 'package:erasmus_hub/services/repositories/place_repository.dart';
 import 'package:erasmus_hub/services/repositories/post_repository.dart';
 import 'package:erasmus_hub/services/repositories/profile_repository.dart';
 import 'package:erasmus_hub/services/repositories/university_repository.dart';
@@ -22,6 +22,7 @@ import 'fake_preferences.dart';
 import 'package:erasmus_hub/services/link_launcher.dart';
 import 'package:erasmus_hub/services/preferences_service.dart';
 
+import 'fake_place_repository.dart';
 import 'fake_post_repository.dart';
 import 'fake_university_repository.dart';
 
@@ -39,6 +40,7 @@ Future<GoRouter> pumpApp(
   ProfileRepository? profileRepository,
   UniversityRepository? universityRepository,
   PostRepository? postRepository,
+  PlaceRepository? placeRepository,
   FirebaseServices? services,
   bool settle = true,
   PreferencesService? preferencesService,
@@ -67,7 +69,6 @@ Future<GoRouter> pumpApp(
   await tester.pumpWidget(
     AppProviders(
       key: UniqueKey(),
-      initialPlaces: kPlaceholderPlaces,
       matchStudents: kPlaceholderStudents,
       preferencesService: preferencesService ?? FakePreferencesService(),
       linkLauncher: linkLauncher ?? FakeLinkLauncher(),
@@ -80,6 +81,8 @@ Future<GoRouter> pumpApp(
           universityRepository ?? FakeUniversityRepository.withPlaceholders(),
       // Never let a test reach the fake Firestore client for posts either.
       postRepository: postRepository ?? FakePostRepository(placeholderPosts),
+      // Places start with the seed data; one Delft place is the test user's.
+      placeRepository: placeRepository ?? FakePlaceRepository.withSeed(),
       child: Builder(
         builder: (context) {
           appRouter =

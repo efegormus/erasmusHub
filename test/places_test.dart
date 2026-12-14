@@ -1,13 +1,11 @@
-import 'package:provider/provider.dart';
-import 'package:erasmus_hub/features/places/places_screen.dart';
-
-import 'fixtures/place_data.dart';
-
-import 'package:erasmus_hub/features/places/places_store.dart';
 import 'package:erasmus_hub/models/place.dart';
+import 'package:erasmus_hub/providers/places_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
+import 'support/fake_place_repository.dart';
+import 'support/fake_preferences.dart';
 import 'support/pump_app.dart';
 
 void main() {
@@ -16,6 +14,11 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
   }
+
+  /// Cities are sorted, so tests start on Delft through the saved filter,
+  /// the same way the app restores the last city.
+  FakePreferencesService delft() =>
+      FakePreferencesService()..placesCity = 'Delft';
 
   Future<void> pickFromDropdown<T>(
     WidgetTester tester,
@@ -29,11 +32,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Places filters by city and category and removes a card', (
+  testWidgets('Places reads the repository and filters by city and category', (
     tester,
   ) async {
     largePhone(tester);
-    await pumpApp(tester, path: '/places');
+    await pumpApp(tester, path: '/places', preferencesService: delft());
     expect(find.text('Dok Coffee'), findsOneWidget);
     expect(find.text('Café · Delft'), findsWidgets);
     expect(find.text('4.5'), findsOneWidget);
@@ -55,22 +58,9 @@ void main() {
     expect(find.text('Oude Kerk'), findsOneWidget);
     expect(find.text('Dok Coffee'), findsNothing);
 
-    await tester.tap(find.byTooltip('Remove Oude Kerk'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Nightlife'));
     await tester.pumpAndSettle();
-    expect(find.text('Oude Kerk'), findsNothing);
-    expect(find.text('No Sights places rated in Delft yet.'), findsOneWidget);
-    expect(
-      tester
-          .element(find.byType(PlacesScreen))
-          .read<PlacesStore>()
-          .value
-          .length,
-      kPlaceholderPlaces.length - 1,
-    );
-
-    await tester.tap(find.text('Undo'));
-    await tester.pumpAndSettle();
-    expect(find.text('Oude Kerk'), findsOneWidget);
+    expect(find.text('Kofi'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
     await pickFromDropdown<String>(
@@ -91,11 +81,123 @@ void main() {
     expect(find.widgetWithText(OutlinedButton, 'Add place'), findsOneWidget);
   });
 
-  testWidgets('Add place shows inline errors, then a Place added dialog', (
+  testWidgets('Only the owner sees delete; deleting asks first', (
     tester,
   ) async {
     largePhone(tester);
-    final router = await pumpApp(tester, path: '/places');
+    final repository = FakePlaceRepository.withSeed();
+    await pumpApp(
+      tester,
+      path: '/places',
+      placeRepository: repository,
+      preferencesService: delft(),
+    );
+
+    // demo-p1 (Dok Coffee) belongs to the test user, the others do not.
+    expect(find.byTooltip('Remove Dok Coffee'), findsOneWidget);
+    expect(find.byTooltip('Remove Oude Kerk'), findsNothing);
+
+    await tester.tap(find.byTooltip('Remove Dok Coffee'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete place?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dok Coffee'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Remove Dok Coffee'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dok Coffee'), findsNothing);
+    expect(find.text('Dok Coffee deleted'), findsOneWidget);
+    expect(repository.places.any((p) => p.id == 'demo-p1'), isFalse);
+  });
+
+  testWidgets('A failed delete shows an error SnackBar', (tester) async {
+    largePhone(tester);
+    final repository = FakePlaceRepository.withSeed()
+      ..actionError = Exception('offline');
+    await pumpApp(
+      tester,
+      path: '/places',
+      placeRepository: repository,
+      preferencesService: delft(),
+    );
+    await tester.tap(find.byTooltip('Remove Dok Coffee'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Could not delete Dok Coffee. Please try again.'),
+      findsOneWidget,
+    );
+    expect(find.text('Dok Coffee'), findsOneWidget);
+  });
+
+  testWidgets('Places shows loading, then an error with retry', (tester) async {
+    largePhone(tester);
+    final repository = FakePlaceRepository.withSeed()..neverEmit = true;
+    await pumpApp(
+      tester,
+      path: '/places',
+      placeRepository: repository,
+      preferencesService: delft(),
+      settle: false,
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Loading places…'), findsOneWidget);
+
+    repository
+      ..neverEmit = false
+      ..watchError = Exception('permission-denied');
+    final provider = Provider.of<PlacesProvider>(
+      tester.element(find.text('Loading places…')),
+      listen: false,
+    );
+    provider.retry();
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load places'), findsOneWidget);
+
+    repository.watchError = null;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dok Coffee'), findsOneWidget);
+  });
+
+  testWidgets('City and category are restored from saved preferences', (
+    tester,
+  ) async {
+    largePhone(tester);
+    final preferences = FakePreferencesService()
+      ..placesCity = 'Uppsala'
+      ..placesCategory = 'sights';
+    await pumpApp(tester, path: '/places', preferencesService: preferences);
+    expect(find.text('Uppsala Cathedral'), findsOneWidget);
+    expect(find.text('Café Linné'), findsNothing);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Café'));
+    await tester.pumpAndSettle();
+    await pickFromDropdown<String>(
+      tester,
+      find.byType(DropdownButtonFormField<String>),
+      'Delft',
+    );
+    expect(preferences.placesCity, 'Delft');
+    expect(preferences.placesCategory, 'cafe');
+  });
+
+  testWidgets('Add place shows inline errors, saves, then shows a dialog', (
+    tester,
+  ) async {
+    largePhone(tester);
+    final repository = FakePlaceRepository.withSeed();
+    final router = await pumpApp(
+      tester,
+      path: '/places',
+      placeRepository: repository,
+      preferencesService: delft(),
+    );
     await tester.tap(find.text('Add place'));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, '/places/new');
@@ -133,20 +235,50 @@ void main() {
       find.text('Thanks! Your rating is now on the Uppsala list.'),
       findsOneWidget,
     );
+    final saved = repository.places.first;
+    expect(saved.name, 'Fika Corner');
+    expect(saved.comment, 'Cinnamon buns');
+    expect(saved.rating, 4);
+    expect(saved.ownerId, 'test-user');
+
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
-
     expect(router.state.uri.path, '/places');
     expect(find.text('Fika Corner'), findsOneWidget);
     expect(find.text('Café · Uppsala'), findsWidgets);
-    expect(
-      tester
-          .element(find.byType(PlacesScreen))
-          .read<PlacesStore>()
-          .value
-          .first
-          .comment,
-      'Cinnamon buns',
+    // The new place is the user's own, so it can be deleted.
+    expect(find.byTooltip('Remove Fika Corner'), findsOneWidget);
+  });
+
+  testWidgets('Add place keeps the form and shows an error if saving fails', (
+    tester,
+  ) async {
+    largePhone(tester);
+    final repository = FakePlaceRepository.withSeed()
+      ..actionError = Exception('offline');
+    await pumpApp(tester, path: '/places/new', placeRepository: repository);
+    await tester.enterText(find.byType(TextFormField).first, 'Fika Corner');
+    await pickFromDropdown<String>(
+      tester,
+      find.byType(DropdownButtonFormField<String>),
+      'Uppsala',
     );
+    await pickFromDropdown<PlaceCategory>(
+      tester,
+      find.byType(DropdownButtonFormField<PlaceCategory>),
+      'Café',
+    );
+    await tester.ensureVisible(find.byTooltip('Rate 3 of 5 stars'));
+    await tester.tap(find.byTooltip('Rate 3 of 5 stars'));
+    final save = find.widgetWithText(FilledButton, 'Save place');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Could not save the place. Please try again.'),
+      findsOneWidget,
+    );
+    expect(find.text('Place added'), findsNothing);
+    expect(find.text('Fika Corner'), findsOneWidget);
   });
 }

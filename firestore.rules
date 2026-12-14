@@ -54,6 +54,28 @@ service cloud.firestore {
       allow read, update, delete: if false;
     }
 
+    // Places are shared with every signed-in student. A place is created
+    // with the creator's uid in ownerId, and only that user can delete it.
+    match /places/{placeId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['name', 'city', 'category',
+          'rating', 'addedBy', 'ownerId', 'comment', 'imageUrl', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.city is string
+        && request.resource.data.city.size() >= 1
+        && request.resource.data.category in ['cafe', 'food', 'sights', 'nightlife']
+        && request.resource.data.rating is number
+        && request.resource.data.rating >= 0
+        && request.resource.data.rating <= 5;
+      allow update: if false;
+      allow delete: if request.auth != null
+        && resource.data.ownerId == request.auth.uid;
+    }
+
     // Unspecified collections and deeper subcollections stay closed.
     match /{document=**} {
       allow read, write: if false;

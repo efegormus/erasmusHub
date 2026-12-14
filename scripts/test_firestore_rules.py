@@ -228,6 +228,26 @@ class OwnerRulesTest(unittest.TestCase):
                      'universities/tu-delft/private/data'):
             self.assert_status(403, 'PATCH', path, alice, self.fields(reporterId=uid, authorId=uid))
 
+    def test_09_places_require_own_owner_and_only_owner_can_delete(self):
+        alice_uid, alice = self.accounts[0]
+        bob_uid, bob = self.accounts[1]
+        valid = dict(name='Dok Coffee', city='Delft', category='cafe',
+                     rating=4, addedBy='Alice', ownerId=alice_uid)
+        path = 'places/place1'
+        self.assert_status(403, 'PATCH', path, None, self.fields(**valid))
+        self.assert_status(403, 'PATCH', path, bob, self.fields(**valid))
+        self.assert_status(403, 'PATCH', 'places/bad-category', alice,
+                           self.fields(**{**valid, 'category': 'museum'}))
+        self.assert_status(403, 'PATCH', 'places/bad-rating', alice,
+                           self.fields(**{**valid, 'rating': 9}))
+        self.assert_status(200, 'PATCH', path, alice, self.fields(**valid))
+        for token in (alice, bob):
+            self.assert_status(200, 'GET', path, token)
+            self.assert_status(200, 'GET', 'places', token)
+        self.assert_status(403, 'GET', path, None)
+        self.assert_status(403, 'PATCH', path, alice, self.fields(**valid))
+        self.assert_status(403, 'DELETE', path, bob)
+        self.assert_status(200, 'DELETE', path, alice)
 
 
 if __name__ == '__main__':
