@@ -14,10 +14,12 @@ import '../../shared/widgets/error_view.dart';
 import '../../shared/widgets/loading_view.dart';
 import 'add_place_screen.dart';
 import 'place_card.dart';
+import 'place_detail_screen.dart';
 import 'place_links.dart';
 
 /// Places (10): places rated by students in the selected city, filtered by
-/// category (wireframe page 11). The list comes from PlacesProvider, which
+/// category and sorted by newest or top rated (wireframe page 11). Tapping a
+/// place opens its reviews. The list comes from PlacesProvider, which
 /// listens to the Firestore places collection.
 class PlacesScreen extends StatelessWidget {
   const PlacesScreen({super.key});
@@ -34,6 +36,14 @@ class PlacesScreen extends StatelessWidget {
   Future<void> _edit(BuildContext context, Place place) =>
       Navigator.of(context, rootNavigator: true).push(
         MaterialPageRoute<void>(builder: (_) => AddPlaceScreen(initial: place)),
+      );
+
+  /// Opens the place with all reviews, where anyone can add their own.
+  Future<void> _open(BuildContext context, Place place) =>
+      Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PlaceDetailScreen(place: place),
+        ),
       );
 
   /// Opens the Google Maps link in the Maps app or the browser.
@@ -53,7 +63,10 @@ class PlacesScreen extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete place?'),
-        content: Text('${place.name} will be removed for everyone.'),
+        content: Text(
+          '${place.name} and all of its reviews will be removed for '
+          'everyone.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -179,6 +192,7 @@ class PlacesScreen extends StatelessWidget {
                         child: PlaceCard(
                           key: ValueKey(place.id),
                           place: place,
+                          onTap: () => _open(context, place),
                           // Only the student who added a place can delete it.
                           onRemove: provider.canDelete(place)
                               ? () => _delete(context, place)
@@ -245,6 +259,27 @@ class _Filters extends StatelessWidget {
               _chip('All', null),
               for (final c in PlaceCategory.values) _chip(c.label, c),
             ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SegmentedButton<PlaceSort>(
+              showSelectedIcon: false,
+              segments: [
+                for (final s in PlaceSort.values)
+                  ButtonSegment(
+                    value: s,
+                    label: Text(s.label),
+                    icon: Icon(
+                      s == PlaceSort.topRated
+                          ? Icons.star_outline
+                          : Icons.schedule,
+                    ),
+                  ),
+              ],
+              selected: {provider.sort},
+              onSelectionChanged: (value) => provider.setSort(value.single),
+            ),
           ),
         ],
       ),

@@ -11,22 +11,26 @@ void main() {
         name: 'Dok Coffee',
         city: 'Delft',
         category: PlaceCategory.cafe,
-        rating: 4.5,
+        ratingCount: 2,
+        ratingTotal: 9,
         addedBy: 'Rümeysa Ş.',
         ownerId: 'uid-1',
         comment: 'Great flat white.',
-        imageUrl: 'https://example.com/p1.jpg',
       );
       final copy = Place.fromMap(place.toMap(), 'p1');
       expect(copy.name, 'Dok Coffee');
       expect(copy.city, 'Delft');
       expect(copy.category, PlaceCategory.cafe);
       expect(copy.rating, 4.5);
+      expect(copy.ratingCount, 2);
+      expect(copy.ratingTotal, 9);
       expect(copy.addedBy, 'Rümeysa Ş.');
       expect(copy.ownerId, 'uid-1');
       expect(copy.comment, 'Great flat white.');
-      expect(copy.imageUrl, 'https://example.com/p1.jpg');
       expect(place.toMap()['category'], 'cafe');
+      // Photos and the single 'rating' field are no longer written.
+      expect(place.toMap().keys, isNot(contains('imageUrl')));
+      expect(place.toMap().keys, isNot(contains('rating')));
     });
 
     test('missing or wrong fields do not throw', () {
@@ -40,8 +44,8 @@ void main() {
       expect(place.city, '');
       expect(place.category, PlaceCategory.cafe);
       expect(place.rating, 0);
+      expect(place.hasRatings, isFalse);
       expect(place.ownerId, '');
-      expect(place.imageUrl, isNull);
       expect(place.createdAt, isNull);
     });
 
@@ -51,27 +55,47 @@ void main() {
         name: 'Dok Coffee',
         city: 'Delft',
         category: PlaceCategory.cafe,
-        rating: 4,
+        ratingCount: 1,
+        ratingTotal: 4,
         addedBy: 'A',
         ownerId: 'uid-1',
-        imageUrl: 'https://example.com/p.jpg',
         mapsUrl: 'https://maps.app.goo.gl/abc',
       );
       expect(Place.fromMap(place.toMap(), 'p1').mapsUrl, place.mapsUrl);
       expect(Place.fromMap({}, 'x').mapsUrl, isNull);
 
-      final edited = place.copyWith(name: 'Dok', mapsUrl: '', rating: 5);
+      final edited = place.copyWith(name: 'Dok', mapsUrl: '');
       expect(edited.name, 'Dok');
-      expect(edited.rating, 5);
+      expect(edited.rating, 4);
       expect(edited.mapsUrl, isNull);
-      expect(edited.imageUrl, place.imageUrl);
       expect(edited.ownerId, 'uid-1');
       expect(edited.toMap().containsKey('mapsUrl'), isFalse);
+      // The edit form only sends the details, never the ratings.
+      expect(edited.toDetailsMap().keys, ['name', 'city', 'category']);
     });
 
-    test('rating outside 0-5 is clamped and ints are accepted', () {
-      expect(Place.fromMap({'rating': 9}, 'a').rating, 5);
-      expect(Place.fromMap({'rating': 3}, 'b').rating, 3.0);
+    test('the average comes from ratingTotal and ratingCount', () {
+      final place = Place.fromMap({'ratingCount': 3, 'ratingTotal': 13}, 'a');
+      expect(place.rating, closeTo(4.33, 0.01));
+      expect(place.ratingLabel, '4.3');
+      expect(Place.fromMap({'ratingCount': 0}, 'b').ratingLabel, '–');
+      // One rater gives a whole number, so no decimals are shown.
+      final one = Place.fromMap({'ratingCount': 1, 'ratingTotal': 4}, 'c');
+      expect(one.ratingLabel, '4');
+      // A total that cannot come from 1–5 star reviews is ignored.
+      expect(
+        Place.fromMap({'ratingCount': 1, 'ratingTotal': 9}, 'd').hasRatings,
+        isFalse,
+      );
+    });
+
+    test('an old single rating counts as one whole-number review', () {
+      final place = Place.fromMap({'rating': 4.7}, 'a');
+      expect(place.ratingCount, 1);
+      expect(place.ratingTotal, 5);
+      expect(place.ratingLabel, '5');
+      expect(Place.fromMap({'rating': 9}, 'b').ratingTotal, 5);
+      expect(Place.fromMap({'rating': 0}, 'c').hasRatings, isFalse);
     });
 
     test('isOwnedBy only matches the owner uid', () {
@@ -80,6 +104,28 @@ void main() {
       expect(place.isOwnedBy('uid-2'), isFalse);
       expect(place.isOwnedBy(null), isFalse);
       expect(Place.fromMap({}, 'q').isOwnedBy(''), isFalse);
+    });
+  });
+
+  group('PlaceReview', () {
+    test('round-trips and keeps the rating a whole number from 1 to 5', () {
+      const review = PlaceReview(
+        uid: 'u1',
+        rating: 4,
+        authorName: 'Utku',
+        comment: 'Nice view',
+      );
+      final copy = PlaceReview.fromMap(review.toMap(), 'u1');
+      expect(copy.uid, 'u1');
+      expect(copy.rating, 4);
+      expect(copy.authorName, 'Utku');
+      expect(copy.comment, 'Nice view');
+      expect(review.toMap()['rating'], isA<int>());
+      expect(review.toMap()['authorId'], 'u1');
+      expect(PlaceReview.fromMap({'rating': 4.6}, 'x').rating, 5);
+      expect(PlaceReview.fromMap({'rating': 9}, 'x').rating, 5);
+      expect(PlaceReview.fromMap({}, 'x').rating, 1);
+      expect(PlaceReview.fromMap({}, 'x').authorName, 'Student');
     });
   });
 

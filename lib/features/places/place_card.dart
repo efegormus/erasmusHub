@@ -6,19 +6,24 @@ import '../../models/place.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/star_rating.dart';
 
-/// Compact card for one place, as on wireframe page 11:
-/// thumbnail, name, "Category · City" and the star rating with its number.
-/// The remove action covers the "Card with a working remove" requirement.
+/// Compact card for one place, as on wireframe page 11: category icon,
+/// name, "Category · City", the average star rating with the number of
+/// reviews, and at most two lines of the creator's comment. Tapping the
+/// card opens the place with every review in full.
 class PlaceCard extends StatelessWidget {
   const PlaceCard({
     super.key,
     required this.place,
+    this.onTap,
     this.onRemove,
     this.onEdit,
     this.onOpenMap,
   });
 
   final Place place;
+
+  /// Opens the place detail screen.
+  final VoidCallback? onTap;
   final VoidCallback? onRemove;
 
   /// Shown only to the student who added the place.
@@ -29,7 +34,11 @@ class PlaceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final muted = AppTextStyles.label.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
     return AppCard(
+      onTap: onTap,
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
         AppSpacing.md,
@@ -39,7 +48,7 @@ class PlaceCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _Thumbnail(place: place),
+          PlaceCategoryIcon(category: place.category),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
@@ -51,30 +60,16 @@ class PlaceCard extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Text(
-                  '${place.category.label} · ${place.city}',
-                  style: AppTextStyles.label.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
+                Text('${place.category.label} · ${place.city}', style: muted),
                 const SizedBox(height: AppSpacing.xs),
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    StarRating(value: place.rating, size: 18),
-                    Text(
-                      place.rating.toStringAsFixed(1),
-                      style: AppTextStyles.label.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
+                PlaceRatingSummary(place: place, style: muted),
                 if (place.comment.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.xs),
+                  // The full comment is on the detail screen.
                   Text(
                     '“${place.comment}”',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.label.copyWith(
                       fontWeight: FontWeight.w400,
                     ),
@@ -119,43 +114,65 @@ class PlaceCard extends StatelessWidget {
   }
 }
 
-/// 56×56 photo: network image with a spinner while loading and the
-/// local logo when the link is missing or fails.
-class _Thumbnail extends StatelessWidget {
-  const _Thumbnail({required this.place});
-  final Place place;
+/// Stars, the average ("4" for one review, "4.3" for several) and the
+/// number of reviews. Used on the card and the detail screen.
+class PlaceRatingSummary extends StatelessWidget {
+  const PlaceRatingSummary({
+    super.key,
+    required this.place,
+    this.style,
+    this.starSize = 18,
+  });
 
-  static const _size = 56.0;
-  static const _fallback = Image(
-    image: AssetImage('assets/images/erasmus_hub_logo.png'),
-    fit: BoxFit.contain,
-  );
+  final Place place;
+  final TextStyle? style;
+  final double starSize;
 
   @override
   Widget build(BuildContext context) {
-    final url = place.imageUrl;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: SizedBox.square(
-        dimension: _size,
-        child: ColoredBox(
-          color: Theme.of(context).colorScheme.surface,
-          child: url == null || url.trim().isEmpty
-              ? _fallback
-              : Image.network(
-                  url,
-                  fit: BoxFit.cover,
-                  semanticLabel: 'Photo of ${place.name}',
-                  loadingBuilder: (context, child, progress) => progress == null
-                      ? child
-                      : const Center(
-                          child: SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        ),
-                  errorBuilder: (context, error, stack) => _fallback,
-                ),
+    if (!place.hasRatings) return Text('No ratings yet', style: style);
+    final count = place.ratingCount;
+    return Wrap(
+      spacing: AppSpacing.sm,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        StarRating(value: place.rating, size: starSize),
+        Text(
+          '${place.ratingLabel} · $count ${count == 1 ? 'review' : 'reviews'}',
+          style: style,
+        ),
+      ],
+    );
+  }
+}
+
+/// 56×56 square with the category's icon. Students do not add photos.
+class PlaceCategoryIcon extends StatelessWidget {
+  const PlaceCategoryIcon({super.key, required this.category});
+  final PlaceCategory category;
+
+  static IconData iconFor(PlaceCategory category) => switch (category) {
+    PlaceCategory.cafe => Icons.local_cafe_outlined,
+    PlaceCategory.food => Icons.restaurant_outlined,
+    PlaceCategory.sights => Icons.museum_outlined,
+    PlaceCategory.nightlife => Icons.nightlife_outlined,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ExcludeSemantics(
+      child: Container(
+        width: 56,
+        height: 56,
+        decoration: BoxDecoration(
+          color: colors.primaryContainer,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(
+          iconFor(category),
+          size: 28,
+          color: colors.onPrimaryContainer,
         ),
       ),
     );

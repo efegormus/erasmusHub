@@ -37,12 +37,4 @@ void main() {
     expect(validateMapsUrl('https://maps.app.goo.gl/x1'), isNull);
     expect(validateMapsUrl('https://bing.com/maps'), mapsUrlError);
   });
-
-  test('validatePhotoUrl needs an https link', () {
-    expect(validatePhotoUrl(''), isNull);
-    expect(validatePhotoUrl('https://picsum.photos/200'), isNull);
-    expect(validatePhotoUrl('http://picsum.photos/200'), photoUrlError);
-    expect(validatePhotoUrl('https://'), photoUrlError);
-    expect(validatePhotoUrl('photo.jpg'), photoUrlError);
-  });
 }
