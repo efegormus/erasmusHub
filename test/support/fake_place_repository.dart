@@ -27,7 +27,11 @@ class FakePlaceRepository implements PlaceRepository {
             // can check that other people's places have no delete button.
             ownerId: p.id == 'demo-p1' ? ownerId : 'someone-else',
             comment: p.comment,
-            imageUrl: p.imageUrl,
+            // The seed data has no photos, so one place gets a photo link to
+            // test the network thumbnail next to the logo fallback.
+            imageUrl:
+                p.imageUrl ??
+                (p.id == 'demo-p1' ? 'https://example.com/dok-coffee.jpg' : null),
             mapsUrl: p.mapsUrl,
           ),
       ]);

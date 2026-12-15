@@ -14,7 +14,12 @@ import '../../models/student.dart';
 import '../../models/post.dart';
 import '../../shared/widgets/error_view.dart';
 import '../../models/user_profile.dart';
+import '../../core/utils/text_utils.dart';
 import 'student_card.dart';
+
+/// First option of the department picker: every returned student of the
+/// chosen host university, whatever the department.
+const kAllDepartments = 'All Departments';
 
 /// Matches (12): students with at least one Returned exchange at the chosen
 /// host university and the same department (wireframe page 13).
@@ -40,7 +45,9 @@ class _MatchesScreenState extends State<MatchesScreen> {
     final directory = context.watch<List<Student>?>();
     final hosts = context.watch<List<University>?>();
     final uid = context.watch<SessionProvider>().session?.uid;
-    final major = context.watch<ProfileProvider>().profile?.major ?? '';
+    final major = normalizeDepartment(
+      context.watch<ProfileProvider>().profile?.major ?? '',
+    );
     if (directory == null &&
         context.watch<AsyncSnapshot<List<Post>>>().hasError) {
       return const Scaffold(body: ErrorView(title: 'Could not load matches'));
@@ -52,10 +59,11 @@ class _MatchesScreenState extends State<MatchesScreen> {
       for (final u in hosts) u.name,
       for (final s in directory) s.hostUniversity,
     }.toList()..sort();
-    final departments = {
+    final departmentNames = {
       if (major.isNotEmpty) major,
-      for (final s in directory) s.department,
+      for (final s in directory) normalizeDepartment(s.department),
     }.toList()..sort();
+    final departments = [kAllDepartments, ...departmentNames];
     final university = universities.contains(_selectedUniversity)
         ? _selectedUniversity!
         : directory.firstOrNull?.hostUniversity ?? universities.firstOrNull;
@@ -63,14 +71,15 @@ class _MatchesScreenState extends State<MatchesScreen> {
         ? _selectedDepartment!
         : major.isNotEmpty
         ? major
-        : departments.firstOrNull;
+        : kAllDepartments;
+    final allDepartments = department == kAllDepartments;
     final students = directory
         .where(
           (s) =>
               s.id != uid &&
               s.status == ExchangeStatus.returned &&
               s.hostUniversity == university &&
-              s.department == department,
+              (allDepartments || normalizeDepartment(s.department) == department),
         )
         .toList();
     return Scaffold(
@@ -93,14 +102,12 @@ class _MatchesScreenState extends State<MatchesScreen> {
                             setState(() => _selectedUniversity = v),
                       ),
                     const SizedBox(height: AppSpacing.md),
-                    if (department != null)
-                      _picker(
-                        label: 'Department',
-                        value: department,
-                        options: departments,
-                        onChanged: (v) =>
-                            setState(() => _selectedDepartment = v),
-                      ),
+                    _picker(
+                      label: 'Department',
+                      value: department,
+                      options: departments,
+                      onChanged: (v) => setState(() => _selectedDepartment = v),
+                    ),
                   ],
                 ),
               ),
@@ -120,8 +127,10 @@ class _MatchesScreenState extends State<MatchesScreen> {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       Text(
-                        'No returned students from this university and '
-                        'department yet.',
+                        allDepartments
+                            ? 'No returned students from this university yet.'
+                            : 'No returned students from this university and '
+                                  'department yet.',
                         style: AppTextStyles.body.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
@@ -149,6 +158,10 @@ class _MatchesScreenState extends State<MatchesScreen> {
                       child: StudentCard(
                         student: students[i],
                         onContact: _showContact,
+                        onTap: () => context.push(
+                          AppRoutes.student(students[i].id),
+                          extra: students[i],
+                        ),
                       ),
                     ),
                   ),

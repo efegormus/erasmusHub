@@ -16,6 +16,7 @@ abstract final class AppRoutes {
   static const addUniversity = '/add-university';
   static String university(String id) =>
       '/universities/${Uri.encodeComponent(id)}';
+  static String student(String id) => '/students/${Uri.encodeComponent(id)}';
   static String post(String id) => '/posts/${Uri.encodeComponent(id)}';
   static String newPost(String universityId) => Uri(
     path: '/posts/new',

@@ -35,6 +35,19 @@ void main() {
     expect(students.single.hasContacts, isFalse);
   });
 
+  test('Matches shows the author name and department with capital letters', () {
+    final post = Post.fromMap({
+      ...fakePost('lower', 'host', title: 'lower').toMap(),
+      'authorId': 'c',
+      'author': 'mehmet eren adiyaman',
+      'major': 'computer science',
+      'showInMatches': true,
+    }, 'lower');
+    final student = returnedAuthors([post]).single;
+    expect(student.name, 'Mehmet Eren Adiyaman');
+    expect(student.department, 'Computer Science');
+  });
+
   testWidgets('My posts follows the session and live deletions', (
     tester,
   ) async {

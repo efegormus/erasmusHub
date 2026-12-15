@@ -10,13 +10,21 @@ import '../../shared/widgets/user_avatar.dart';
 /// "Department · Home university", term and optional contact links.
 /// The avatar is a network image with an initials fallback.
 class StudentCard extends StatelessWidget {
-  const StudentCard({super.key, required this.student, this.onContact});
+  const StudentCard({
+    super.key,
+    required this.student,
+    this.onContact,
+    this.onTap,
+  });
 
   final Student student;
 
   /// Called with the tapped link label ("Instagram", "LinkedIn", "Phone")
   /// and its value.
   final void Function(String label, String value)? onContact;
+
+  /// Opens the student's profile.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +38,7 @@ class StudentCard extends StatelessWidget {
       'Phone': student.phone,
     }..removeWhere((_, value) => value.isEmpty);
     return AppCard(
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -146,6 +146,20 @@ class FakeProfileRepository implements ProfileRepository {
   Object? watchError;
   final List<UserProfile> saved = [];
 
+  /// Profiles of other students, by uid, for [getProfile]. A uid in
+  /// [getProfileErrors] makes the read fail.
+  final Map<String, UserProfile> others = {};
+  final Map<String, Object> getProfileErrors = {};
+  final List<String> getProfileCalls = [];
+
+  @override
+  Future<UserProfile?> getProfile(String uid) async {
+    getProfileCalls.add(uid);
+    final error = getProfileErrors[uid];
+    if (error != null) throw error;
+    return others[uid];
+  }
+
   @override
   Stream<UserProfile?> watchProfile(String uid) => Stream.multi((listener) {
     final error = watchError;
