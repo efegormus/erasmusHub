@@ -1,3 +1,4 @@
+import '../core/utils/text_utils.dart';
 import '../models/university.dart';
 import '../models/student.dart';
 import '../models/post.dart';
@@ -174,15 +175,15 @@ List<Student> returnedAuthors(List<Post> posts) {
         uid.isEmpty ||
         post.author.trim().isEmpty ||
         post.major.trim().isEmpty ||
-        !seen.add((uid, post.universityId, post.major))) {
+        !seen.add((uid, post.universityId, normalizeDepartment(post.major)))) {
       continue;
     }
     result.add(
       Student(
         id: uid,
-        name: post.author,
+        name: capitalizeWords(post.author),
         homeUniversity: '',
-        department: post.major,
+        department: normalizeDepartment(post.major),
         hostUniversity: post.universityName,
         term: post.term,
         status: ExchangeStatus.returned,

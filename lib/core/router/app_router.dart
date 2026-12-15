@@ -11,6 +11,8 @@ import '../../features/home/add_university_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/home/university_detail_screen.dart';
 import '../../features/matches/matches_screen.dart';
+import '../../features/matches/student_profile_screen.dart';
+import '../../models/student.dart';
 import '../../features/places/add_place_screen.dart';
 import '../../features/places/places_screen.dart';
 import '../../features/profile/edit_profile_screen.dart';
@@ -132,6 +134,15 @@ GoRouter createAppRouter({
       builder: (context, state) => PostDetailScreen(
         key: ValueKey(state.pathParameters['id']),
         postId: state.pathParameters['id']!,
+      ),
+    ),
+    GoRoute(
+      path: '/students/:id',
+      name: 'studentProfile',
+      builder: (context, state) => StudentProfileScreen(
+        key: ValueKey(state.pathParameters['id']),
+        studentId: state.pathParameters['id']!,
+        student: state.extra is Student ? state.extra as Student : null,
       ),
     ),
     GoRoute(

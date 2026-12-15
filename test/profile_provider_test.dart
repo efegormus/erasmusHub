@@ -14,6 +14,9 @@ class _FakeProfileRepository implements ProfileRepository {
   Stream<UserProfile?> watchProfile(String uid) => controller.stream;
 
   @override
+  Future<UserProfile?> getProfile(String uid) async => null;
+
+  @override
   Future<void> saveProfile(UserProfile profile) async => saved = profile;
 
   @override

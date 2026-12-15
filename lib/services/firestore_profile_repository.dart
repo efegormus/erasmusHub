@@ -58,6 +58,13 @@ class FirestoreProfileRepository implements ProfileRepository {
   }
 
   @override
+  Future<UserProfile?> getProfile(String uid) async {
+    final snap = await _user(uid).get();
+    final data = snap.data();
+    return data == null ? null : UserProfile.fromMap(data, uid);
+  }
+
+  @override
   Future<void> saveProfile(UserProfile profile) =>
       _user(profile.id).set(profile.toMap(), SetOptions(merge: true));
 
