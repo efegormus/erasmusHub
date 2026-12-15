@@ -8,8 +8,8 @@
 | `posts/{postId}` | Signed in | Own author ID | Author, known fields only | Author |
 | `posts/{postId}/comments/{id}` | Signed in | Own author ID, existing post | Denied | Post owner with parent deletion |
 | `reports/{id}` | Denied | Own reporter ID | Denied | Denied |
-| `places/{placeId}` | Signed in | Own owner ID | Owner | Owner |
-| `places/{placeId}/reviews/{uid}` | Signed in | Own UID and author ID | Reviewer | Reviewer or place owner with parent deletion |
+| `places/{placeId}` | Signed in | Own owner ID, with the creator's review in the same batch | Owner (details only); anyone for `ratingCount`/`ratingTotal` together with their own review | Owner |
+| `places/{placeId}/reviews/{uid}` | Signed in | Own UID and author ID, place numbers move by this rating | Reviewer, place numbers move by the change | Reviewer (place numbers move back) or place owner with parent deletion |
 
 Anonymous access and unspecified paths are denied. Signed-in users can read
 **all profile fields including email and contact details**, even if Matches hides
@@ -24,9 +24,21 @@ Post edits preserve `authorId`, `universityId` and `createdAt`. University eligi
 is checked by the app. Count comments with an aggregate query on the subcollection.
 Reports may include a string `comment` of at most 500 characters.
 
-Each review uses the reviewer's UID as its ID. Include `authorId`, `author` (string),
-`rating` (number from 0 through 5), `comment` (string up to 500 characters) and
-`createdAt` (timestamp). Preserve the author ID and creation time on edits.
+Each review uses the reviewer's UID as its ID, so every student has one review
+per place. Include `authorId`, `author` (string), `rating` (whole number 1–5),
+`comment` (string up to 500 characters), `createdAt` and `updatedAt` (server
+time). Preserve `createdAt` on edits. A single rating is always a whole number;
+only an average of several reviews has decimals.
+
+Places keep `ratingCount` and `ratingTotal` (sum of the review ratings) so the
+list can show averages and sort by "Top rated" without reading every review. A
+review write and the place's numbers must change together in one batch or
+transaction; the rules compare the place before and after with `get` and
+`getAfter`. Other users may change only those two place fields. A new place
+needs its creator's review in the same batch and cannot carry the old `rating`
+or `imageUrl` fields; places saved before reviews keep them and the app shows
+the old rating as one review until someone else rates the place.
+
 Firestore does not cascade deletes. Place owners must include other users' reviews
 in the same delete batch as the place, just as post owners do for comments.
 

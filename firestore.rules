@@ -75,20 +75,35 @@ service cloud.firestore {
 
     // Places are shared with every signed-in student. A place is created
     // with the creator's uid in ownerId. Only that user can edit or delete it,
-    // and an edit cannot change ownerId or createdAt.
+    // and an edit cannot change ownerId, createdAt or the rating fields.
+    //
+    // Every student can review any place once: places/{id}/reviews/{uid}
+    // holds a whole-number rating from 1 to 5. The place keeps ratingCount
+    // and ratingTotal (sum of the ratings), and every review write must
+    // change them by exactly that review in the same batch or transaction,
+    // so the average shown in the app always matches the reviews.
+    // 'rating' and 'imageUrl' are only kept for places saved before reviews.
     function validPlace(data) {
       return data.keys().hasOnly(['name', 'city', 'category', 'rating',
-          'addedBy', 'ownerId', 'comment', 'imageUrl', 'mapsUrl', 'createdAt'])
+          'ratingCount', 'ratingTotal', 'addedBy', 'ownerId', 'comment',
+          'imageUrl', 'mapsUrl', 'createdAt'])
         && data.name is string
         && data.name.size() >= 1
         && data.name.size() <= 100
         && data.city is string
         && data.city.size() >= 1
         && data.category in ['cafe', 'food', 'sights', 'nightlife']
-        && data.rating is number
-        && data.rating >= 0
-        && data.rating <= 5
-        // Optional photo: any https link.
+        && (!('rating' in data)
+          || (data.rating is number && data.rating >= 0 && data.rating <= 5))
+        && (!('ratingCount' in data)
+          || (data.ratingCount is int && data.ratingCount >= 0))
+        && (!('ratingTotal' in data)
+          || (data.ratingTotal is int
+            && data.ratingTotal >= data.get('ratingCount', 0)
+            && data.ratingTotal <= 5 * data.get('ratingCount', 0)))
+        && (!('comment' in data)
+          || validComment(data.comment))
+        // Old optional photo: any https link.
         && (!('imageUrl' in data)
           || (data.imageUrl is string && data.imageUrl.matches('https://[^ ]+')))
         // Optional Maps link: google.com/maps or maps.app.goo.gl only.
@@ -97,45 +112,125 @@ service cloud.firestore {
             'https://((www[.])?google[.]com/maps|maps[.]app[.]goo[.]gl/)[^ ]*')));
     }
 
+    function validReview(data) {
+      return data.keys().hasOnly(['authorId', 'author', 'rating', 'comment',
+          'createdAt', 'updatedAt'])
+        && data.authorId == request.auth.uid
+        && data.author is string
+        && data.author.size() >= 1
+        && data.author.size() <= 100
+        && data.rating is int
+        && data.rating >= 1
+        && data.rating <= 5
+        && validComment(data.comment)
+        && data.updatedAt == request.time;
+    }
+
+    function placeDoc(placeId) {
+      return /databases/$(database)/documents/places/$(placeId);
+    }
+
+    function reviewDoc(placeId, uid) {
+      return /databases/$(database)/documents/places/$(placeId)/reviews/$(uid);
+    }
+
+    // The place after this write has ratingCount and ratingTotal changed by
+    // exactly countChange and totalChange.
+    function placeRatingChangedBy(placeId, countChange, totalChange) {
+      let before = get(placeDoc(placeId)).data;
+      let after = getAfter(placeDoc(placeId)).data;
+      return after.ratingCount == before.get('ratingCount', 0) + countChange
+        && after.ratingTotal == before.get('ratingTotal', 0) + totalChange;
+    }
+
+    // A non-owner (or the owner through their review) changes only the
+    // rating fields, and only by their own review's change in this write.
+    // The owner may also update the comment, which mirrors their review.
+    function ratingUpdate(placeId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let changed = after.diff(before).affectedKeys();
+      let review = reviewDoc(placeId, request.auth.uid);
+      let count = before.get('ratingCount', 0);
+      let total = before.get('ratingTotal', 0);
+      return changed.hasOnly(['ratingCount', 'ratingTotal', 'comment'])
+        && (!changed.hasAny(['comment']) || before.ownerId == request.auth.uid)
+        && validPlace(after)
+        && (
+          // New review
+          (!exists(review) && existsAfter(review)
+            && after.ratingCount == count + 1
+            && after.ratingTotal == total + getAfter(review).data.rating)
+          // Changed review
+          || (exists(review) && existsAfter(review)
+            && after.ratingCount == count
+            && after.ratingTotal
+              == total - get(review).data.rating + getAfter(review).data.rating)
+          // Removed review
+          || (exists(review) && !existsAfter(review)
+            && after.ratingCount == count - 1
+            && after.ratingTotal == total - get(review).data.rating)
+        );
+    }
+
     match /places/{placeId} {
       allow read: if request.auth != null;
+      // A new place starts with its creator's review, written in the same
+      // batch, so it has exactly one rating.
       allow create: if request.auth != null
         && request.resource.data.ownerId == request.auth.uid
-        && validPlace(request.resource.data);
+        && validPlace(request.resource.data)
+        && !request.resource.data.keys().hasAny(['rating', 'imageUrl'])
+        && request.resource.data.ratingCount == 1
+        && existsAfter(reviewDoc(placeId, request.auth.uid))
+        && request.resource.data.ratingTotal
+          == getAfter(reviewDoc(placeId, request.auth.uid)).data.rating;
       allow update: if request.auth != null
-        && resource.data.ownerId == request.auth.uid
-        && request.resource.data.ownerId == resource.data.ownerId
-        && request.resource.data.get('createdAt', null)
-          == resource.data.get('createdAt', null)
-        && validPlace(request.resource.data);
+        && (
+          // Owner edits the details
+          (resource.data.ownerId == request.auth.uid
+            && !request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['ownerId', 'createdAt', 'rating', 'ratingCount',
+                'ratingTotal'])
+            && validPlace(request.resource.data))
+          || ratingUpdate(placeId)
+        );
       allow delete: if request.auth != null
         && resource.data.ownerId == request.auth.uid;
 
-      match /reviews/{reviewId} {
-        function ownsReview() {
-          return request.auth != null && reviewId == request.auth.uid;
-        }
-
-        function validReview(data) {
-          return data.keys().hasOnly(['authorId', 'author', 'rating', 'comment', 'createdAt'])
-            && data.authorId == request.auth.uid
-            && data.author is string
-            && data.rating is number && data.rating >= 0 && data.rating <= 5
-            && validComment(data.comment)
-            && data.createdAt is timestamp;
-        }
-
+      match /reviews/{uid} {
         allow read: if request.auth != null;
-        allow create: if ownsReview() && validReview(request.resource.data)
-          && existsAfter(/databases/$(database)/documents/places/$(placeId));
-        allow update: if ownsReview() && resource.data.authorId == request.auth.uid
+        allow create: if request.auth != null
+          && request.auth.uid == uid
           && validReview(request.resource.data)
-          && request.resource.data.createdAt == resource.data.createdAt;
-        allow delete: if ownsReview() && resource.data.authorId == request.auth.uid;
-        // A place owner may remove other users' reviews only with the place.
+          && request.resource.data.createdAt == request.time
+          && (
+            // Review of an existing place
+            (exists(placeDoc(placeId))
+              && placeRatingChangedBy(placeId, 1, request.resource.data.rating))
+            // Creator's review of a new place
+            || (!exists(placeDoc(placeId))
+              && getAfter(placeDoc(placeId)).data.ownerId == uid
+              && getAfter(placeDoc(placeId)).data.ratingCount == 1
+              && getAfter(placeDoc(placeId)).data.ratingTotal
+                == request.resource.data.rating)
+          );
+        allow update: if request.auth != null
+          && request.auth.uid == uid
+          && validReview(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt
+          && placeRatingChangedBy(placeId, 0,
+            request.resource.data.rating - resource.data.rating);
         allow delete: if request.auth != null
-          && get(/databases/$(database)/documents/places/$(placeId)).data.ownerId == request.auth.uid
-          && !existsAfter(/databases/$(database)/documents/places/$(placeId));
+          && (
+            // Own review, taken out of the place's rating
+            (request.auth.uid == uid
+              && existsAfter(placeDoc(placeId))
+              && placeRatingChangedBy(placeId, -1, 0 - resource.data.rating))
+            // The owner deletes the place with all of its reviews
+            || (get(placeDoc(placeId)).data.ownerId == request.auth.uid
+              && !existsAfter(placeDoc(placeId)))
+          );
       }
     }
 
