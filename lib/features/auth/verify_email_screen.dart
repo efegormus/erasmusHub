@@ -20,7 +20,9 @@ import 'resend_countdown.dart';
 /// Not verified: shown when "I verified my email" is tapped before
 /// verifying; Resend becomes available.
 class VerifyEmailScreen extends StatefulWidget {
-  const VerifyEmailScreen({super.key, this.email});
+  const VerifyEmailScreen({super.key, this.email, this.sendFailed = false});
+
+  final bool sendFailed;
 
   /// Shown in the message when sign-up passes it as `?email=`.
   final String? email;
@@ -35,12 +37,13 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   bool _busy = false;
   final _countdown = ResendCountdown(const Duration(minutes: 3));
   bool _notVerified = false;
+  late bool _sendFailed;
 
   @override
   void initState() {
     super.initState();
-    // The link was sent when the account was created.
-    _countdown.start();
+    _sendFailed = widget.sendFailed;
+    if (!_sendFailed) _countdown.start();
     _initialUid = context.read<AuthRepository>().currentSession?.uid;
     _pollTimer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
@@ -55,6 +58,31 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
     _pollTimer.cancel();
     _countdown.dispose();
     super.dispose();
+  }
+
+  Future<void> _changeEmail() async {
+    if (_busy) return;
+    final auth = context.read<AuthRepository>();
+    setState(() => _busy = true);
+    try {
+      final uid = auth.currentSession?.uid;
+      if (uid != null && uid != _initialUid) {
+        context.go(AppRoutes.login);
+        return;
+      }
+      if (uid != null) await auth.signOut();
+      if (mounted) context.go(AppRoutes.signUpAccount);
+    } catch (error) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          message: authErrorMessage(error),
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _request({bool resend = false, bool automatic = false}) async {
@@ -76,7 +104,10 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       if (auth.currentSession?.uid != uid) {
         context.go(AppRoutes.login);
       } else if (resend) {
-        setState(() => _notVerified = false);
+        setState(() {
+          _notVerified = false;
+          _sendFailed = false;
+        });
         _countdown.start();
         showAppSnackBar(context, message: 'A new verification link was sent.');
       } else if (auth.currentSession!.emailVerified) {
@@ -134,7 +165,13 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    if (_notVerified) ...[
+                    if (_sendFailed) ...[
+                      Text(
+                        'Could not send the verification email. Tap Resend link to try again.',
+                        style: secondary,
+                        textAlign: TextAlign.center,
+                      ),
+                    ] else if (_notVerified) ...[
                       Text(
                         'Your email is not verified yet. Please open the '
                         'link we sent.',
@@ -195,7 +232,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                     ],
                     const SizedBox(height: AppSpacing.sm),
                     TextButton(
-                      onPressed: () => context.go(AppRoutes.signUpAccount),
+                      onPressed: _busy ? null : _changeEmail,
                       child: const Text('Change email'),
                     ),
                   ],

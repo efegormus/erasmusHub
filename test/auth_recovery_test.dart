@@ -182,7 +182,8 @@ void main() {
     await tester.tap(find.text('Change email'));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 8));
-    expect(auth.calls, isNot(contains('refreshSession')));
+    expect(auth.calls, ['signOut']);
+    expect(auth.currentSession, isNull);
   });
 
   testWidgets('Verify email: Change email goes back to sign up', (
