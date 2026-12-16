@@ -5,13 +5,15 @@ import 'package:provider/provider.dart';
 
 import '../../models/post.dart';
 import '../../providers/post_provider.dart';
+import '../../providers/session_provider.dart';
 import '../../shared/widgets/app_snack_bar.dart';
 import '../../shared/widgets/loading_view.dart';
 import '../../shared/widgets/error_view.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 
-/// Shows posts created by the currently signed-in profile.
+/// Shows posts created by the currently signed-in profile, each with edit
+/// and delete buttons.
 class MyPostsScreen extends StatelessWidget {
   const MyPostsScreen({super.key});
 
@@ -61,6 +63,7 @@ class MyPostsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<PostProvider>();
     final posts = provider.myPosts;
+    final uid = context.watch<SessionProvider>().session?.uid;
     return Scaffold(
       appBar: AppBar(title: const Text('My posts')),
       body: SafeArea(
@@ -95,10 +98,23 @@ class MyPostsScreen extends StatelessWidget {
                           ),
                           isThreeLine: true,
                           onTap: () => context.push(AppRoutes.post(post.id)),
-                          trailing: IconButton(
-                            tooltip: 'Delete post',
-                            icon: const Icon(Icons.delete_outline),
-                            onPressed: () => _delete(context, post),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Only the author may edit a post.
+                              if (uid != null && post.authorId == uid)
+                                IconButton(
+                                  tooltip: 'Edit post',
+                                  icon: const Icon(Icons.edit_outlined),
+                                  onPressed: () =>
+                                      context.push(AppRoutes.editPost(post.id)),
+                                ),
+                              IconButton(
+                                tooltip: 'Delete post',
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed: () => _delete(context, post),
+                              ),
+                            ],
                           ),
                         ),
                       );
