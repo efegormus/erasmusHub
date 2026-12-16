@@ -241,6 +241,16 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
                       validator: (value) =>
                           value == null ? 'Choose a category.' : null,
                     ),
+                    if (_editing) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      Text(
+                        'To change your rating or comment, open the place '
+                        'and tap "Edit your review".',
+                        style: AppTextStyles.label.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                     if (!_editing) ...[
                       const SizedBox(height: AppSpacing.md),
                       Text('Your rating', style: AppTextStyles.label),

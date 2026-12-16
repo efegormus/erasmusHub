@@ -96,6 +96,29 @@ void main() {
       expect(place.ratingLabel, '5');
       expect(Place.fromMap({'rating': 9}, 'b').ratingTotal, 5);
       expect(Place.fromMap({'rating': 0}, 'c').hasRatings, isFalse);
+      // It is shown as the creator's review until they save a real one.
+      final old = Place.fromMap({
+        'rating': 4,
+        'comment': 'had lots of fun',
+        'ownerId': 'uid-1',
+        'addedBy': 'Rümeysa Ş.',
+      }, 'd');
+      expect(old.hasLegacyReview, isTrue);
+      expect(old.legacyReview!.uid, 'uid-1');
+      expect(old.legacyReview!.rating, 4);
+      expect(old.legacyReview!.comment, 'had lots of fun');
+      expect(Place.fromMap({'ratingCount': 1}, 'e').legacyReview, isNull);
+    });
+
+    test('other reviews of an old place add to its old rating', () {
+      final place = Place.fromMap({
+        'rating': 4,
+        'ratingCount': 1,
+        'ratingTotal': 2,
+      }, 'a');
+      expect(place.ratingCount, 2);
+      expect(place.ratingTotal, 6);
+      expect(place.ratingLabel, '3.0');
     });
 
     test('isOwnedBy only matches the owner uid', () {

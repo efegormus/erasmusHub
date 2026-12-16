@@ -442,6 +442,25 @@ class OwnerRulesTest(unittest.TestCase):
         self.commit(200, bob, self.review(path, bob_uid, 2),
                     self.write(path, mask=(), ratingCount=1, ratingTotal=2))
         self.commit(200, alice, self.write(path, mask=(), name='Old Café'))
+        # Only the owner's first review may remove the old 'rating', and
+        # nobody may set or change it.
+        def counts(count, total, *extra):
+            fields = {'ratingCount': {'integerValue': str(count)},
+                      'ratingTotal': {'integerValue': str(total)}}
+            if 'comment' in extra:
+                fields['comment'] = {'stringValue': 'Saved'}
+            return {'update': {'name': self.doc_name(path), 'fields': fields},
+                    'updateMask': {'fieldPaths': list(fields) + ['rating']}}
+        self.commit(403, alice, self.write(path, mask=(), rating=5))
+        bob_edit = self.write(f'{path}/reviews/{bob_uid}', mask=(),
+                              stamps=('updatedAt',), rating=2, comment='',
+                              author='Bob')
+        self.commit(403, bob, bob_edit, counts(1, 2))
+        self.commit(200, alice, self.review(path, alice_uid, 5, 'Saved', 'Alice'),
+                    counts(2, 7, 'comment'))
+        fields = self.place_fields(path, alice)
+        self.assertNotIn('rating', fields)
+        self.assertEqual((fields['ratingCount'], fields['ratingTotal']), ('2', '7'))
 
 
 if __name__ == '__main__':

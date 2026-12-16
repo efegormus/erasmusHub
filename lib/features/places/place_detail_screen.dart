@@ -56,7 +56,12 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => _ReviewSheet(placeName: _place.name, initial: mine),
+      builder: (_) => _ReviewSheet(
+        placeName: _place.name,
+        initial: mine,
+        // An old rating saved before reviews has no review to delete yet.
+        canDelete: mine != null && !_place.hasLegacyReview,
+      ),
     );
     if (result == null || !mounted) return;
     final places = context.read<PlacesProvider>();
@@ -113,7 +118,16 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
         child: StreamBuilder<List<PlaceReview>>(
           stream: _reviews,
           builder: (context, snapshot) {
-            final reviews = snapshot.data ?? const <PlaceReview>[];
+            final legacy = place.legacyReview;
+            final reviews = [
+              ...?snapshot.data,
+              // A place saved before reviews keeps the creator's rating and
+              // comment on the place itself; show them as their review.
+              if (legacy != null &&
+                  snapshot.data != null &&
+                  !snapshot.data!.any((r) => r.uid == legacy.uid))
+                legacy,
+            ];
             PlaceReview? mine;
             for (final r in reviews) {
               if (r.uid == uid) mine = r;
@@ -272,9 +286,14 @@ class _ReviewResult {
 /// Stars (whole numbers 1–5) and an optional comment. Returns what the
 /// student chose; the detail screen saves it.
 class _ReviewSheet extends StatefulWidget {
-  const _ReviewSheet({required this.placeName, this.initial});
+  const _ReviewSheet({
+    required this.placeName,
+    this.initial,
+    this.canDelete = false,
+  });
   final String placeName;
   final PlaceReview? initial;
+  final bool canDelete;
 
   @override
   State<_ReviewSheet> createState() => _ReviewSheetState();
@@ -355,7 +374,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
             ),
             const SizedBox(height: AppSpacing.sm),
             FilledButton(onPressed: _save, child: const Text('Save review')),
-            if (widget.initial != null)
+            if (widget.canDelete)
               TextButton(
                 onPressed: () =>
                     Navigator.pop(context, const _ReviewResult(delete: true)),

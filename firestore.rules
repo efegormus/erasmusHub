@@ -153,8 +153,12 @@ service cloud.firestore {
       let review = reviewDoc(placeId, request.auth.uid);
       let count = before.get('ratingCount', 0);
       let total = before.get('ratingTotal', 0);
-      return changed.hasOnly(['ratingCount', 'ratingTotal', 'comment'])
-        && (!changed.hasAny(['comment']) || before.ownerId == request.auth.uid)
+      return changed.hasOnly(['ratingCount', 'ratingTotal', 'comment', 'rating'])
+        && (!changed.hasAny(['comment', 'rating'])
+          || before.ownerId == request.auth.uid)
+        // The owner's first review replaces the old single 'rating' of a
+        // place saved before reviews: it may only be removed, never set.
+        && (!changed.hasAny(['rating']) || !('rating' in after))
         && validPlace(after)
         && (
           // New review

@@ -607,6 +607,72 @@ void main() {
     ]);
   });
 
+  testWidgets('An old place shows its creator\'s rating as their review', (
+    tester,
+  ) async {
+    largePhone(tester);
+    // Saved before reviews: the rating and comment are on the place itself.
+    final repository = FakePlaceRepository([
+      const Place(
+        id: 'old',
+        name: 'Locus Publicus',
+        city: 'Delft',
+        category: PlaceCategory.nightlife,
+        ratingCount: 1,
+        ratingTotal: 4,
+        legacyRating: 4,
+        addedBy: 'Rümeysa Ş.',
+        ownerId: 'test-user',
+        comment: 'had lots of fun',
+      ),
+    ]);
+    await pumpApp(
+      tester,
+      path: '/places',
+      placeRepository: repository,
+      preferencesService: delft(),
+    );
+    await tester.tap(find.text('Locus Publicus'));
+    await tester.pumpAndSettle();
+    expect(find.text('No reviews yet. Be the first!'), findsNothing);
+    expect(find.text('Reviews (1)'), findsOneWidget);
+    expect(find.text('had lots of fun'), findsOneWidget);
+    expect(find.text('You · added this place'), findsOneWidget);
+
+    // The creator edits it; saving turns it into a real review.
+    await tester.tap(find.text('Edit your review'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete my review'), findsNothing);
+    expect(find.text('had lots of fun'), findsWidgets);
+    await tester.tap(find.byTooltip('Rate 5 of 5 stars').last);
+    await tester.tap(find.text('Save review'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your review was updated'), findsOneWidget);
+    expect(find.text('Reviews (1)'), findsOneWidget);
+    expect(find.text('5 · 1 review'), findsOneWidget);
+    final place = repository.places.single;
+    expect(place.legacyRating, 0);
+    expect(place.ratingCount, 1);
+    expect(place.ratingTotal, 5);
+    expect(repository.reviews['old']!.single.comment, 'had lots of fun');
+  });
+
+  testWidgets('Edit place says where to change the rating and comment', (
+    tester,
+  ) async {
+    largePhone(tester);
+    await pumpApp(tester, path: '/places', preferencesService: delft());
+    await tester.tap(find.byTooltip('Edit Dok Coffee'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'To change your rating or comment, open the place and tap '
+        '"Edit your review".',
+      ),
+      findsOneWidget,
+    );
+  });
+
   test(
     'PlacesProvider only accepts whole-number ratings from 1 to 5',
     () async {

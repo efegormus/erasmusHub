@@ -84,35 +84,41 @@ class FirestorePlaceRepository implements PlaceRepository {
       );
 
   @override
-  Future<void> saveReview(String placeId, PlaceReview review) =>
-      _db.runTransaction((tx) async {
-        final placeRef = _places.doc(placeId);
-        final reviewRef = _reviews(placeId).doc(review.uid);
-        final place = await tx.get(placeRef);
-        final old = await tx.get(reviewRef);
-        final data = place.data();
-        if (data == null) throw StateError('This place was deleted.');
-        final count = _int(data['ratingCount']);
-        final total = _int(data['ratingTotal']);
-        final oldRating = old.exists ? _int(old.data()!['rating']) : 0;
-        tx.update(placeRef, {
-          'ratingCount': old.exists ? count : count + 1,
-          'ratingTotal': total - oldRating + review.rating,
-          if (data['ownerId'] == review.uid) 'comment': review.comment,
-        });
-        if (old.exists) {
-          tx.update(reviewRef, {
-            ...review.toMap(),
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
-        } else {
-          tx.set(reviewRef, {
-            ...review.toMap(),
-            'createdAt': FieldValue.serverTimestamp(),
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
-        }
+  Future<void> saveReview(
+    String placeId,
+    PlaceReview review,
+  ) => _db.runTransaction((tx) async {
+    final placeRef = _places.doc(placeId);
+    final reviewRef = _reviews(placeId).doc(review.uid);
+    final place = await tx.get(placeRef);
+    final old = await tx.get(reviewRef);
+    final data = place.data();
+    if (data == null) throw StateError('This place was deleted.');
+    final count = _int(data['ratingCount']);
+    final total = _int(data['ratingTotal']);
+    final oldRating = old.exists ? _int(old.data()!['rating']) : 0;
+    final isOwner = data['ownerId'] == review.uid;
+    tx.update(placeRef, {
+      'ratingCount': old.exists ? count : count + 1,
+      'ratingTotal': total - oldRating + review.rating,
+      if (isOwner) 'comment': review.comment,
+      // A place saved before reviews keeps the creator's rating in
+      // 'rating'. Their first real review replaces it.
+      if (isOwner && data.containsKey('rating')) 'rating': FieldValue.delete(),
+    });
+    if (old.exists) {
+      tx.update(reviewRef, {
+        ...review.toMap(),
+        'updatedAt': FieldValue.serverTimestamp(),
       });
+    } else {
+      tx.set(reviewRef, {
+        ...review.toMap(),
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+  });
 
   @override
   Future<void> deleteReview(String placeId, String uid) => _db.runTransaction((
