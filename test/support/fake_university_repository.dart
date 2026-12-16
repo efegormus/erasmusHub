@@ -88,15 +88,18 @@ class FakeUniversityRepository implements UniversityRepository {
   }
 
   @override
-  Future<String> createUniversity(University university) async {
+  Future<String> createUniversity(
+    University university, {
+    required String createdBy,
+  }) async {
     final error = createError;
     if (error != null) throw error;
     final id = FirestoreUniversityRepository.slugFor(university.name);
     final name = University.normalizeName(university.name);
-    if (universities.any(
-      (u) => u.id == id || University.normalizeName(u.name) == name,
-    )) {
-      throw DuplicateUniversityException(university.name);
+    for (final u in universities) {
+      if (u.id == id || University.normalizeName(u.name) == name) {
+        throw DuplicateUniversityException(u.name, pending: !u.approved);
+      }
     }
     universities.add(
       University(
@@ -105,6 +108,8 @@ class FakeUniversityRepository implements UniversityRepository {
         city: university.city,
         country: university.country,
         imageUrl: university.imageUrl,
+        approved: false,
+        createdBy: createdBy,
       ),
     );
     _changes.add(null);

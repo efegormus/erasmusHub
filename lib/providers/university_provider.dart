@@ -8,6 +8,9 @@ import '../services/repositories/university_repository.dart';
 /// University list for Home with its search text, country filter and
 /// loading, empty and error states. Screens read this provider and never talk
 /// to Firestore directly.
+///
+/// Universities waiting for approval are left out here, not by the query or the
+/// rules: a rule cannot filter a list, it would reject the whole query.
 class UniversityProvider extends ChangeNotifier {
   UniversityProvider(this._repository) {
     _subscribe();
@@ -61,10 +64,11 @@ class UniversityProvider extends ChangeNotifier {
     // The constructor already started loading for the current account.
     if (first) return;
     _active = uid != null;
+    // The old list may hold the previous user's unapproved universities.
+    _universities = const [];
     if (uid == null) {
       unawaited(_subscription?.cancel());
       _subscription = null;
-      _universities = const [];
       _error = null;
       _isLoading = true;
     } else {
@@ -74,29 +78,35 @@ class UniversityProvider extends ChangeNotifier {
     scheduleMicrotask(_notify);
   }
 
-  /// Saves a new university and returns its ID. Errors, including
+  /// Sends a new university for approval and returns its ID. Errors, including
   /// [DuplicateUniversityException], are passed on so the screen can show them.
   Future<String> addUniversity({
     required String name,
     required String city,
     required String country,
-  }) => _repository.createUniversity(
-    // Single spaces, so the security rule name_lower == name.lower() holds.
-    University(
-      id: '',
-      name: name.trim().replaceAll(RegExp(r'\s+'), ' '),
-      city: city.trim(),
-      country: country,
-    ),
-  );
+  }) async {
+    final uid = _uid;
+    if (uid == null) throw StateError('Sign in to add a university.');
+    return _repository.createUniversity(
+      // Single spaces, so the security rule name_lower == name.lower() holds.
+      University(
+        id: '',
+        name: name.trim().replaceAll(RegExp(r'\s+'), ' '),
+        city: city.trim(),
+        country: country,
+      ),
+      createdBy: uid,
+    );
+  }
 
-  /// Every university ordered by name, ignoring Home's search and filter.
+  /// Every university the signed-in user may see (approved ones and their own
+  /// pending ones) ordered by name, ignoring Home's search and filter.
   /// For pickers such as Add exchange; errors are passed on to the caller.
   Future<List<University>> loadAll() async {
     final completer = Completer<List<University>>();
     final subscription = _repository.watchUniversities().listen(
       (universities) {
-        if (!completer.isCompleted) completer.complete(universities);
+        if (!completer.isCompleted) completer.complete(_visible(universities));
       },
       onError: (Object error, StackTrace stack) {
         if (!completer.isCompleted) completer.completeError(error, stack);
@@ -112,6 +122,9 @@ class UniversityProvider extends ChangeNotifier {
 
   Future<University?> getUniversity(String id) => _repository.getUniversity(id);
 
+  List<University> _visible(List<University> universities) =>
+      universities.where((u) => u.isVisibleTo(_uid)).toList();
+
   // Every search/filter change replaces the subscription, so a slow answer for
   // an old query can never overwrite the list for the current one.
   void _subscribe({bool notify = true}) {
@@ -124,7 +137,7 @@ class UniversityProvider extends ChangeNotifier {
           .watchUniversities(prefix: _query, country: _country)
           .listen(
             (universities) {
-              _universities = universities;
+              _universities = _visible(universities);
               _error = null;
               _isLoading = false;
               _notify();
