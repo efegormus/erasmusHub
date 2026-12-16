@@ -5,9 +5,21 @@ import '../../../core/theme/app_text_styles.dart';
 
 const _reasons = ['Inaccurate', 'Offensive', 'Spam'];
 
-/// "Report this post?" dialog. Returns the chosen reason, or null if cancelled.
-Future<String?> showReportDialog(BuildContext context) =>
-    showDialog<String>(context: context, builder: (_) => const _ReportDialog());
+/// The longest optional comment a report can have. firestore.rules checks
+/// the same limit.
+const int kReportCommentMaxLength = 500;
+
+/// What the user chose in the report dialog. [comment] is trimmed and empty
+/// when the user wrote nothing.
+typedef PostReport = ({String reason, String comment});
+
+/// "Report this post?" dialog. Returns the chosen reason with the optional
+/// comment, or null if cancelled.
+Future<PostReport?> showReportDialog(BuildContext context) =>
+    showDialog<PostReport>(
+      context: context,
+      builder: (_) => const _ReportDialog(),
+    );
 
 class _ReportDialog extends StatefulWidget {
   const _ReportDialog();
@@ -17,7 +29,14 @@ class _ReportDialog extends StatefulWidget {
 }
 
 class _ReportDialogState extends State<_ReportDialog> {
+  final _comment = TextEditingController();
   String? _reason;
+
+  @override
+  void dispose() {
+    _comment.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => AlertDialog(
@@ -47,6 +66,19 @@ class _ReportDialogState extends State<_ReportDialog> {
               ),
           ],
         ),
+        const SizedBox(height: AppSpacing.md),
+        TextField(
+          controller: _comment,
+          minLines: 2,
+          maxLines: 4,
+          maxLength: kReportCommentMaxLength,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            labelText: 'Comment (optional)',
+            hintText: 'Tell moderators what is wrong.',
+            border: OutlineInputBorder(),
+          ),
+        ),
       ],
     ),
     actionsAlignment: MainAxisAlignment.center,
@@ -60,7 +92,9 @@ class _ReportDialogState extends State<_ReportDialog> {
           ),
           onPressed: _reason == null
               ? null
-              : () => Navigator.of(context).pop(_reason),
+              : () =>
+                    Navigator.of(context)
+                        .pop((reason: _reason!, comment: _comment.text.trim())),
           child: const Text('Report'),
         ),
       ),
