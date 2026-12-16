@@ -1,5 +1,7 @@
 import 'fixtures/posts_data.dart';
+import 'fixtures/profile_data.dart';
 
+import 'package:erasmus_hub/core/utils/post_permissions.dart';
 import 'package:erasmus_hub/features/posts/add_exchange_screen.dart';
 import 'package:erasmus_hub/features/posts/new_post_screen.dart';
 import 'package:erasmus_hub/features/posts/post_detail_screen.dart';
@@ -284,6 +286,87 @@ void main() {
     );
     expect(router.state.uri.path, '/posts/new');
     expect(find.text('Publish'), findsOneWidget);
+  });
+
+  // The test user's home is Sabancı University (not in the list), they are
+  // going to TU Delft and came back from Uppsala University.
+  group('Post permission', () {
+    testWidgets('New post opens the form for an allowed university', (
+      tester,
+    ) async {
+      await openSignedIn(
+        tester,
+        '/posts/new?universityId=uppsala',
+        FakeProfileRepository(),
+      );
+      expect(find.text('Uppsala University'), findsOneWidget);
+      expect(find.text('Publish'), findsOneWidget);
+      expect(find.text(kPostNotAllowedMessage), findsNothing);
+    });
+
+    testWidgets(
+      'New post shows the reason and no form for another university',
+      (tester) async {
+        await openSignedIn(
+          tester,
+          '/posts/new?universityId=vienna',
+          FakeProfileRepository(),
+        );
+        expect(find.text(kPostNotAllowedMessage), findsOneWidget);
+        expect(find.byType(Form), findsNothing);
+        expect(find.text('Publish'), findsNothing);
+      },
+    );
+
+    testWidgets('New post dropdown lists only the allowed universities', (
+      tester,
+    ) async {
+      await openSignedIn(tester, '/posts/new', FakeProfileRepository());
+      final field = find.byType(DropdownButtonFormField<String>).first;
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      expect(find.text('TU Delft'), findsWidgets);
+      expect(find.text('Uppsala University'), findsWidgets);
+      expect(find.text('University of Vienna'), findsNothing);
+      expect(find.text('Politecnico di Milano'), findsNothing);
+      expect(find.text('KU Leuven'), findsNothing);
+    });
+
+    testWidgets('New post shows the reason when no university is allowed', (
+      tester,
+    ) async {
+      await openSignedIn(
+        tester,
+        '/posts/new',
+        FakeProfileRepository(
+          profile: kCurrentUser.copyWith(experiences: const []),
+        ),
+      );
+      expect(find.text(kPostNotAllowedMessage), findsOneWidget);
+      expect(find.text('Publish'), findsNothing);
+    });
+
+    testWidgets('University page hides Write post when it is not allowed', (
+      tester,
+    ) async {
+      final router = await openSignedIn(
+        tester,
+        '/universities/vienna',
+        FakeProfileRepository(),
+      );
+      expect(find.text('Write post'), findsNothing);
+      // The reason sits under the ratings, below the first screen.
+      await tester.scrollUntilVisible(
+        find.text(kPostNotAllowedMessage),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text(kPostNotAllowedMessage), findsOneWidget);
+      router.go('/universities/tu-delft');
+      await tester.pumpAndSettle();
+      expect(find.text('Write post'), findsOneWidget);
+      expect(find.text(kPostNotAllowedMessage), findsNothing);
+    });
   });
 }
 
