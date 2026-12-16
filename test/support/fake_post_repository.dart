@@ -8,8 +8,8 @@ import 'package:erasmus_hub/services/repositories/post_repository.dart';
 /// In-memory PostRepository for post and University detail tests.
 /// Streams emit the current list and again after every change, like
 /// Firestore snapshots. [watchError] makes watchPosts and watchPost fail;
-/// [actionError] makes createPost, deletePost, addComment and reportPost
-/// fail. Saved reports are kept in [reports].
+/// [actionError] makes createPost, updatePost, deletePost, addComment and
+/// reportPost fail. Saved reports are kept in [reports].
 class FakePostRepository implements PostRepository {
   FakePostRepository([List<Post> initial = const []])
     : posts = List.of(initial);
@@ -64,6 +64,34 @@ class FakePostRepository implements PostRepository {
     posts.insert(0, post);
     _changes.add(null);
     return post.id;
+  }
+
+  /// Keeps the stored author, university, date and comments, like the
+  /// Firestore update that only writes the editable fields.
+  @override
+  Future<void> updatePost(Post post) async {
+    _check();
+    final index = posts.indexWhere((p) => p.id == post.id);
+    if (index < 0) return;
+    final old = posts[index];
+    posts[index] = Post(
+      id: old.id,
+      universityId: old.universityId,
+      universityName: old.universityName,
+      title: post.title,
+      author: old.author,
+      authorId: old.authorId,
+      showInMatches: post.showInMatches,
+      term: post.term,
+      major: post.major,
+      program: post.program,
+      courses: post.courses,
+      ratings: post.ratings,
+      tip: post.tip,
+      createdAt: old.createdAt,
+      comments: old.comments,
+    );
+    _changes.add(null);
   }
 
   @override
