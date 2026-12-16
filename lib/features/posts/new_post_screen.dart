@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -27,11 +29,18 @@ import 'widgets/rating_row.dart';
 /// PostProvider with the signed-in user as its author. Users can only write
 /// about their home university and the host universities of their going or
 /// returned exchanges; the other universities are not offered.
+///
+/// With [editPostId] the same form edits an existing post: the fields start
+/// with the post's values, the title is "Edit post" and the button "Save".
+/// Only the author of the post gets the form.
 class NewPostScreen extends StatefulWidget {
-  const NewPostScreen({super.key, this.universityId});
+  const NewPostScreen({super.key, this.universityId, this.editPostId});
 
   /// Preselects the host university when opened from a University page.
   final String? universityId;
+
+  /// The post to edit. Null opens the form for a new post.
+  final String? editPostId;
 
   @override
   State<NewPostScreen> createState() => _NewPostScreenState();
@@ -49,11 +58,57 @@ class _NewPostScreenState extends State<NewPostScreen> {
   void initState() {
     super.initState();
     _load();
+    _initializing = false;
+  }
+
+  bool get _isEditing => widget.editPostId != null;
+
+  /// The post being edited, once it has loaded.
+  Post? _editing;
+
+  /// The post to edit was not found.
+  bool _editMissing = false;
+
+  StreamSubscription<Post?>? _editSubscription;
+
+  /// True while initState runs, where setState is not allowed yet.
+  bool _initializing = true;
+
+  void _update(VoidCallback change) =>
+      _initializing ? change() : setState(change);
+
+  /// Fills the form once with the post to edit. Later changes to the post
+  /// do not overwrite what the user is typing.
+  void _watchEditedPost() {
+    unawaited(_editSubscription?.cancel());
+    _editSubscription = context
+        .read<PostProvider>()
+        .watchPost(widget.editPostId!)
+        .listen(
+          (post) {
+            if (!mounted || _editing != null) return;
+            _update(() {
+              if (post == null) {
+                _editMissing = true;
+              } else {
+                _editMissing = false;
+                _fill(post);
+              }
+            });
+          },
+          onError: (Object _) {
+            if (mounted && _editing == null) _update(() => _failed = true);
+          },
+        );
   }
 
   Future<void> _load() async {
     if (_failed) setState(() => _failed = false);
     try {
+      if (_isEditing) {
+        _watchEditedPost();
+        return;
+      }
       final universities = await context.read<UniversityProvider>().loadAll();
       if (!mounted) return;
       setState(() {
@@ -73,8 +128,23 @@ class _NewPostScreenState extends State<NewPostScreen> {
   bool _showInMatches = false;
   bool _isPublishing = false;
 
+  /// Starts the form with the values of [post] for editing.
+  void _fill(Post post) {
+    _editing = post;
+    _universityId = post.universityId;
+    _term = post.term;
+    _program = post.program;
+    _ratings
+      ..clear()
+      ..addAll(post.ratings);
+    _courses.text = post.courses.join(', ');
+    _tips.text = post.tip;
+    _showInMatches = post.showInMatches;
+  }
+
   @override
   void dispose() {
+    unawaited(_editSubscription?.cancel());
     _courses.dispose();
     _tips.dispose();
     super.dispose();
@@ -165,8 +235,57 @@ class _NewPostScreenState extends State<NewPostScreen> {
     }
   }
 
+  /// Saves the edited fields. The author, university and date stay as they
+  /// were; the title only changes when the tip it comes from changes.
+  Future<void> _save() async {
+    final old = _editing;
+    if (old == null || _isPublishing || !_formKey.currentState!.validate()) {
+      return;
+    }
+    final posts = context.read<PostProvider>();
+    final tip = _tips.text.trim();
+    final updated = Post(
+      id: old.id,
+      universityId: old.universityId,
+      universityName: old.universityName,
+      title: tip == old.tip ? old.title : _titleFor(old.universityName, tip),
+      author: old.author,
+      authorId: old.authorId,
+      showInMatches: _showInMatches,
+      term: _term!,
+      major: old.major,
+      program: _program,
+      courses: _parseCourses(),
+      ratings: Map.of(_ratings),
+      tip: tip,
+      createdAt: old.createdAt,
+    );
+    setState(() => _isPublishing = true);
+    try {
+      await posts.updatePost(updated);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isPublishing = false);
+      showAppSnackBar(
+        context,
+        message: 'Could not save your changes. Please try again.',
+        isError: true,
+      );
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _isPublishing = false);
+    showAppSnackBar(context, message: 'Post updated.');
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.post(old.id));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_isEditing) return _buildEdit(context);
     final profiles = context.watch<ProfileProvider>();
     final universities = _universities;
     final allowed = universities == null
@@ -201,160 +320,203 @@ class _NewPostScreenState extends State<NewPostScreen> {
               icon: Icons.lock_outline,
               message: kPostNotAllowedMessage,
             )
-          : SafeArea(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
-                    child: Form(
-                      key: _formKey,
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          LabeledField(
-                            label: 'Host university',
-                            child: DropdownButtonFormField<String>(
-                              initialValue: selectedId,
-                              isExpanded: true,
-                              decoration: dropdownDecoration(
-                                context,
-                                'Select university',
-                              ),
-                              items: [
-                                for (final university in allowed)
-                                  DropdownMenuItem(
-                                    value: university.id,
-                                    child: Text(
-                                      university.name,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                              ],
-                              onChanged: (value) => _universityId = value,
-                              validator: (value) => value == null
-                                  ? 'Please select a university.'
-                                  : null,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          LabeledField(
-                            label: 'Term',
-                            child: DropdownButtonFormField<String>(
-                              initialValue: _term,
-                              isExpanded: true,
-                              decoration: dropdownDecoration(
-                                context,
-                                'e.g. Fall 2025',
-                              ),
-                              items: [
-                                for (final term in kTerms)
-                                  DropdownMenuItem(
-                                    value: term,
-                                    child: Text(term),
-                                  ),
-                              ],
-                              onChanged: (value) => _term = value,
-                              validator: (value) => value == null
-                                  ? 'Please select a term.'
-                                  : null,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          AppTextField(
-                            label: 'Courses taken',
-                            controller: _courses,
-                            hintText: 'Add courses',
-                            textInputAction: TextInputAction.next,
-                            validator: _validateCourses,
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            'Separate courses with commas.',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          LabeledField(
-                            label: 'Program',
-                            child: SegmentedButton<ExchangeProgram>(
-                              segments: [
-                                for (final program in ExchangeProgram.values)
-                                  ButtonSegment(
-                                    value: program,
-                                    label: Text(program.label),
-                                  ),
-                              ],
-                              selected: {_program},
-                              onSelectionChanged: (selection) =>
-                                  setState(() => _program = selection.first),
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          Text('Ratings', style: AppTextStyles.label),
-                          const SizedBox(height: AppSpacing.xs),
-                          for (final category in RatingCategory.values)
-                            FormField<int>(
-                              initialValue: _ratings[category] ?? 0,
-                              validator: (value) =>
-                                  value == null || value < 1 || value > 5
-                                  ? 'Give 1 to 5 stars.'
-                                  : null,
-                              builder: (field) => Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  RatingRow(
-                                    label: category.label,
-                                    value: field.value ?? 0,
-                                    onChanged: (value) {
-                                      _ratings[category] = value;
-                                      field.didChange(value);
-                                    },
-                                  ),
-                                  if (field.hasError)
-                                    FieldError(field.errorText!),
-                                ],
-                              ),
-                            ),
-                          const SizedBox(height: AppSpacing.md),
-                          AppTextField(
-                            label: 'Tips',
-                            controller: _tips,
-                            hintText: 'Share advice for future students…',
-                            maxLines: 4,
-                          ),
-                          const SizedBox(height: AppSpacing.lg),
-                          CheckboxListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text(
-                              'I have returned and want to appear in Matches',
-                            ),
-                            subtitle: const Text(
-                              'Use my name, major, university and term from this post.',
-                            ),
-                            value: _showInMatches,
-                            onChanged: (value) =>
-                                setState(() => _showInMatches = value == true),
-                          ),
-                          FilledButton(
-                            onPressed: _isPublishing ? null : _publish,
-                            child: _isPublishing
-                                ? const SizedBox.square(
-                                    dimension: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Text('Publish'),
-                          ),
-                        ],
-                      ),
+          : _buildForm(
+              context,
+              universityItems: [
+                for (final university in allowed)
+                  DropdownMenuItem(
+                    value: university.id,
+                    child: Text(
+                      university.name,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                ),
-              ),
+              ],
+              selectedId: selectedId,
             ),
     );
   }
+
+  /// Edit mode: waits for the post, then gives the form only to its author.
+  Widget _buildEdit(BuildContext context) {
+    final uid = context.watch<SessionProvider>().session?.uid;
+    final post = _editing;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Edit post')),
+      body: _failed
+          ? ErrorView(title: 'Could not load this post', onRetry: _load)
+          : _editMissing
+          ? const Center(child: Text('This post is not available.'))
+          : post == null
+          ? const LoadingView()
+          : post.authorId == null || post.authorId != uid
+          ? const EmptyView(
+              icon: Icons.lock_outline,
+              message: 'You can only edit your own posts.',
+            )
+          : _buildForm(
+              context,
+              universityItems: [
+                DropdownMenuItem(
+                  value: post.universityId,
+                  child: Text(
+                    post.universityName,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+              selectedId: post.universityId,
+            ),
+    );
+  }
+
+  Widget _buildForm(
+    BuildContext context, {
+    required List<DropdownMenuItem<String>> universityItems,
+    required String? selectedId,
+  }) => SafeArea(
+    child: Align(
+      alignment: Alignment.topCenter,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Form(
+            key: _formKey,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                LabeledField(
+                  label: 'Host university',
+                  child: DropdownButtonFormField<String>(
+                    initialValue: selectedId,
+                    isExpanded: true,
+                    decoration: dropdownDecoration(
+                      context,
+                      'Select university',
+                    ),
+                    items: universityItems,
+                    // The university of a post cannot be changed.
+                    onChanged: _isEditing
+                        ? null
+                        : (value) => _universityId = value,
+                    validator: (value) =>
+                        value == null ? 'Please select a university.' : null,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                LabeledField(
+                  label: 'Term',
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _term,
+                    isExpanded: true,
+                    decoration: dropdownDecoration(context, 'e.g. Fall 2025'),
+                    items: [
+                      for (final term in kTerms)
+                        DropdownMenuItem(value: term, child: Text(term)),
+                      // An older post can have a term that is no
+                      // longer offered; keep it selectable.
+                      if (_term != null && !kTerms.contains(_term))
+                        DropdownMenuItem(value: _term, child: Text(_term!)),
+                    ],
+                    onChanged: (value) => _term = value,
+                    validator: (value) =>
+                        value == null ? 'Please select a term.' : null,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                AppTextField(
+                  label: 'Courses taken',
+                  controller: _courses,
+                  hintText: 'Add courses',
+                  textInputAction: TextInputAction.next,
+                  validator: _validateCourses,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Separate courses with commas.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                LabeledField(
+                  label: 'Program',
+                  child: SegmentedButton<ExchangeProgram>(
+                    segments: [
+                      for (final program in ExchangeProgram.values)
+                        ButtonSegment(
+                          value: program,
+                          label: Text(program.label),
+                        ),
+                    ],
+                    selected: {_program},
+                    onSelectionChanged: (selection) =>
+                        setState(() => _program = selection.first),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text('Ratings', style: AppTextStyles.label),
+                const SizedBox(height: AppSpacing.xs),
+                for (final category in RatingCategory.values)
+                  FormField<int>(
+                    initialValue: _ratings[category] ?? 0,
+                    validator: (value) =>
+                        value == null || value < 1 || value > 5
+                        ? 'Give 1 to 5 stars.'
+                        : null,
+                    builder: (field) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        RatingRow(
+                          label: category.label,
+                          value: field.value ?? 0,
+                          onChanged: (value) {
+                            _ratings[category] = value;
+                            field.didChange(value);
+                          },
+                        ),
+                        if (field.hasError) FieldError(field.errorText!),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: AppSpacing.md),
+                AppTextField(
+                  label: 'Tips',
+                  controller: _tips,
+                  hintText: 'Share advice for future students…',
+                  maxLines: 4,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'I have returned and want to appear in Matches',
+                  ),
+                  subtitle: const Text(
+                    'Use my name, major, university and term from this post.',
+                  ),
+                  value: _showInMatches,
+                  onChanged: (value) =>
+                      setState(() => _showInMatches = value == true),
+                ),
+                FilledButton(
+                  onPressed: _isPublishing
+                      ? null
+                      : _isEditing
+                      ? _save
+                      : _publish,
+                  child: _isPublishing
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(_isEditing ? 'Save' : 'Publish'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
