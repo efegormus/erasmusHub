@@ -19,7 +19,7 @@ import 'widgets/rating_row.dart';
 import 'widgets/report_dialog.dart';
 
 /// Post detail (screen 08): ratings, courses, tip and comments, read live
-/// from Firestore through PostProvider.
+/// from Firestore through PostProvider. The author also gets an edit button.
 class PostDetailScreen extends StatefulWidget {
   const PostDetailScreen({super.key, required this.postId});
 
@@ -152,7 +152,12 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   );
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<Post?>(
+  Widget build(BuildContext context) {
+    final uid = context.watch<SessionProvider>().session?.uid;
+    return _buildStream(uid);
+  }
+
+  Widget _buildStream(String? uid) => StreamBuilder<Post?>(
     stream: _post,
     builder: (context, snapshot) {
       if (snapshot.hasError) {
@@ -173,16 +178,23 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
           const Center(child: Text('This post is not available.')),
         );
       }
-      return _buildPost(post);
+      return _buildPost(post, uid);
     },
   );
 
-  Widget _buildPost(Post post) {
+  Widget _buildPost(Post post, String? uid) {
+    final isAuthor = uid != null && post.authorId == uid;
     return Scaffold(
       appBar: AppBar(
         leading: BackButton(onPressed: _back),
         title: Text(post.universityName),
         actions: [
+          if (isAuthor)
+            IconButton(
+              tooltip: 'Edit post',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => context.push(AppRoutes.editPost(post.id)),
+            ),
           PopupMenuButton<String>(
             tooltip: 'More options',
             onSelected: (_) => _report(),
