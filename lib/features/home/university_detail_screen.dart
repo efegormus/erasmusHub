@@ -5,8 +5,10 @@ import 'package:provider/provider.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/post_permissions.dart';
 import '../../models/post.dart';
 import '../../models/university.dart';
+import '../../providers/profile_provider.dart';
 import '../../providers/university_detail_provider.dart';
 import '../../services/repositories/post_repository.dart';
 import '../../services/repositories/university_repository.dart';
@@ -19,7 +21,9 @@ import 'widgets/rating_bar_row.dart';
 import 'widgets/university_image.dart';
 
 /// University detail (screen 07): banner, average ratings per category,
-/// posts about the university and a "Write post" action.
+/// posts about the university and a "Write post" action. The action is only
+/// shown to students who may write about this university (see
+/// canPostAbout); the others see a short reason instead.
 /// The university comes from UniversityRepository and its posts from
 /// PostRepository, both through a UniversityDetailProvider owned by this page.
 class UniversityDetailScreen extends StatelessWidget {
@@ -107,17 +111,23 @@ class _UniversityDetailViewState extends State<_UniversityDetailView> {
       );
     }
     final posts = detail.posts;
+    final profiles = context.watch<ProfileProvider>();
+    final canPost = canPostAbout(profiles.profile, university.name);
+    // Wait for the profile before telling the user they cannot post.
+    final showPostReason = !canPost && !profiles.isLoading;
     return Scaffold(
       appBar: AppBar(
         leading: BackButton(onPressed: _back),
         title: Text(university.name),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'university-write-post',
-        onPressed: _writePost,
-        icon: const Icon(Icons.add),
-        label: const Text('Write post'),
-      ),
+      floatingActionButton: canPost
+          ? FloatingActionButton.extended(
+              heroTag: 'university-write-post',
+              onPressed: _writePost,
+              icon: const Icon(Icons.add),
+              label: const Text('Write post'),
+            )
+          : null,
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,
@@ -150,6 +160,26 @@ class _UniversityDetailViewState extends State<_UniversityDetailView> {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.sm),
+                if (showPostReason) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.lock_outline,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          kPostNotAllowedMessage,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
                 if (_showPlaces)
                   EmptyView(
                     icon: Icons.place_outlined,
