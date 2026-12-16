@@ -2,7 +2,9 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      // Signed-in reads include email and contact fields, even if hidden in the UI.
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid;
 
       match /experiences/{id} {
         allow read, write: if request.auth != null && request.auth.uid == uid;
@@ -12,7 +14,10 @@ service cloud.firestore {
     match /universities/{id} {
       allow read: if request.auth != null;
       allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['name', 'name_lower', 'city', 'country', 'imageUrl'])
+        && request.resource.data.keys().hasOnly(['name', 'name_lower', 'city', 'country', 'imageUrl',
+          'approved', 'createdBy'])
+        && request.resource.data.approved == false
+        && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 2
         && request.resource.data.name.size() <= 100
@@ -30,7 +35,15 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow create: if request.auth != null
         && request.resource.data.authorId == request.auth.uid;
-      allow update: if false;
+      allow update: if request.auth != null
+        && resource.data.authorId == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'title', 'author', 'authorId', 'universityId', 'universityName',
+          'term', 'program', 'major', 'courses', 'ratings', 'tip',
+          'showInMatches', 'createdAt'
+        ])
+        && !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['authorId', 'universityId', 'createdAt']);
       allow delete: if request.auth != null
         && resource.data.authorId == request.auth.uid;
 
@@ -48,9 +61,15 @@ service cloud.firestore {
       }
     }
 
+    function validComment(comment) {
+      return comment is string && comment.size() <= 500;
+    }
+
     match /reports/{reportId} {
       allow create: if request.auth != null
-        && request.resource.data.reporterId == request.auth.uid;
+        && request.resource.data.reporterId == request.auth.uid
+        && (!('comment' in request.resource.data)
+          || validComment(request.resource.data.comment));
       allow read, update, delete: if false;
     }
 
@@ -91,6 +110,33 @@ service cloud.firestore {
         && validPlace(request.resource.data);
       allow delete: if request.auth != null
         && resource.data.ownerId == request.auth.uid;
+
+      match /reviews/{reviewId} {
+        function ownsReview() {
+          return request.auth != null && reviewId == request.auth.uid;
+        }
+
+        function validReview(data) {
+          return data.keys().hasOnly(['authorId', 'author', 'rating', 'comment', 'createdAt'])
+            && data.authorId == request.auth.uid
+            && data.author is string
+            && data.rating is number && data.rating >= 0 && data.rating <= 5
+            && validComment(data.comment)
+            && data.createdAt is timestamp;
+        }
+
+        allow read: if request.auth != null;
+        allow create: if ownsReview() && validReview(request.resource.data)
+          && existsAfter(/databases/$(database)/documents/places/$(placeId));
+        allow update: if ownsReview() && resource.data.authorId == request.auth.uid
+          && validReview(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if ownsReview() && resource.data.authorId == request.auth.uid;
+        // A place owner may remove other users' reviews only with the place.
+        allow delete: if request.auth != null
+          && get(/databases/$(database)/documents/places/$(placeId)).data.ownerId == request.auth.uid
+          && !existsAfter(/databases/$(database)/documents/places/$(placeId));
+      }
     }
 
     // Unspecified collections and deeper subcollections stay closed.

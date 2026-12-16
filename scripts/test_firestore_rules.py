@@ -83,14 +83,15 @@ class OwnerRulesTest(unittest.TestCase):
                 for path in (profile, experience):
                     self.assert_status(200, 'PATCH', path, token, document('existing'))
 
-    def test_02_other_users_and_unauthenticated_clients_are_denied(self):
+    def test_02_members_can_only_read_other_profiles(self):
         alice, alice_token = self.accounts[0]
         bob, bob_token = self.accounts[1]
         for owner, attacker in ((alice, bob_token), (bob, alice_token), (alice, None)):
             for path in (f'users/{owner}', f'users/{owner}/experiences/erasmus'):
                 for method in ('GET', 'PATCH', 'DELETE'):
                     with self.subTest(owner=owner, method=method, anonymous=attacker is None):
-                        self.assert_status(403, method, path, attacker,
+                        readable = attacker and method == 'GET' and path == f'users/{owner}'
+                        self.assert_status(200 if readable else 403, method, path, attacker,
                                            document('intrusion') if method == 'PATCH' else None)
             self.assert_status(403, 'GET', f'users/{owner}/experiences', attacker)
             self.assert_status(403, 'PATCH', f'users/{owner}/experiences/new',
@@ -99,12 +100,13 @@ class OwnerRulesTest(unittest.TestCase):
         self.assert_status(403, 'PATCH', 'users/unowned-uid', alice_token, document('fake'))
         self.assert_status(403, 'PATCH', 'users/unowned-uid', None, document('fake'))
 
-    def test_03_global_user_listing_and_other_collections_stay_closed(self):
+    def test_03_only_members_can_list_profiles(self):
         uid, token = self.accounts[0]
         for caller in (token, None):
             # places is open to signed-in users now (see test_09), so an
             # unknown collection checks the closed default instead.
-            for collection in ('users', 'reports', 'unknown'):
+            self.assert_status(200 if caller else 403, 'GET', 'users', caller)
+            for collection in ('reports', 'unknown'):
                 self.assert_status(403, 'GET', collection, caller)
             for path in ('unknown/doc1',
                          f'users/{uid}/private/secret',
@@ -131,13 +133,15 @@ class OwnerRulesTest(unittest.TestCase):
     @staticmethod
     def fields(**values):
         return {'fields': {key: ({'stringValue': value} if isinstance(value, str)
+                                else {'booleanValue': value} if isinstance(value, bool)
                                 else {'integerValue': str(value)})
                            for key, value in values.items()}}
 
     def test_05_universities_validate_create_and_are_immutable(self):
         _, alice = self.accounts[0]
         _, bob = self.accounts[1]
-        valid = dict(name='TU Delft', name_lower='tu delft', city='Delft', country='Netherlands')
+        valid = dict(approved=False, createdBy=self.accounts[0][0],
+                     name='TU Delft', name_lower='tu delft', city='Delft', country='Netherlands')
         path = 'universities/tu-delft'
         self.assert_status(403, 'PATCH', path, None, self.fields(**valid))
         self.assert_status(200, 'PATCH', path, alice, self.fields(**valid))
@@ -150,13 +154,14 @@ class OwnerRulesTest(unittest.TestCase):
             self.assert_status(403, 'GET', target)
         self.assert_status(200, 'PATCH', 'universities/with-image', alice,
                            self.fields(**valid, imageUrl='https://example.test/image.png'))
-        invalid = [dict(valid, name='T', name_lower='t'), dict(valid, name=42),
+        invalid = [dict(valid, approved=True), dict(valid, createdBy=self.accounts[1][0]),
+                   dict(valid, name='T', name_lower='t'), dict(valid, name=42),
                    dict(valid, name_lower='WRONG'), dict(valid, city=42),
                    dict(valid, country=42), dict(valid, admin='yes'),
                    dict(valid, city=''), dict(valid, country=''),
                    dict(valid, name='a' * 101, name_lower='a' * 101),
                    dict(valid, imageUrl=42)]
-        for key in ('name', 'name_lower', 'city', 'country'):
+        for key in ('approved', 'createdBy', 'name', 'name_lower', 'city', 'country'):
             invalid.append({k: v for k, v in valid.items() if k != key})
         for index, values in enumerate(invalid):
             with self.subTest(values=values):
@@ -167,7 +172,8 @@ class OwnerRulesTest(unittest.TestCase):
         uid, alice = self.accounts[0]
         _, bob = self.accounts[1]
         path = 'posts/ownership'
-        own = self.fields(authorId=uid, title='Experience')
+        values = dict(authorId=uid, title='Experience', universityId='delft', createdAt=1)
+        own = self.fields(**values)
         for token in (bob, None):
             self.assert_status(403, 'PATCH', path, token, own)
         for index, invalid in enumerate((self.fields(title='Missing author'), self.fields(authorId=123))):
@@ -176,7 +182,15 @@ class OwnerRulesTest(unittest.TestCase):
         for token in (alice, bob):
             self.assert_status(200, 'GET', path, token)
             self.assert_status(200, 'GET', 'posts', token)
-            self.assert_status(403, 'PATCH', path, token, own)
+        edited = dict(values, title='Edited', showInMatches=True)
+        for token in (None, bob):
+            self.assert_status(403, 'PATCH', path, token, self.fields(**edited))
+        self.assert_status(200, 'PATCH', path, alice, self.fields(**edited))
+        for field in ('authorId', 'universityId', 'createdAt'):
+            for change in (dict(edited, **{field: 'changed'}),
+                           {k: v for k, v in edited.items() if k != field}):
+                self.assert_status(403, 'PATCH', path, alice, self.fields(**change))
+        self.assert_status(403, 'PATCH', path, alice, self.fields(**edited, commentCount=1))
         self.assert_status(403, 'GET', path)
         self.assert_status(403, 'GET', 'posts')
         self.assert_status(403, 'DELETE', path, bob)
@@ -215,6 +229,9 @@ class OwnerRulesTest(unittest.TestCase):
     def test_08_reports_are_create_only_and_cannot_impersonate(self):
         uid, alice = self.accounts[0]
         _, bob = self.accounts[1]
+        for i, (comment, code) in enumerate([('x' * 500, 200), ('x' * 501, 403), (42, 403)]):
+            self.assert_status(code, 'PATCH', f'reports/note{i}', alice,
+                               self.fields(reporterId=uid, comment=comment))
         path = 'reports/report1'
         body = self.fields(reporterId=uid, postId='post1', reason='spam')
         self.assert_status(403, 'PATCH', path, None, body)
@@ -279,6 +296,50 @@ class OwnerRulesTest(unittest.TestCase):
                            self.fields(**edited, imageUrl='http://example.com/a.jpg'))
         self.assert_status(403, 'PATCH', path, alice,
                            self.fields(**edited, extra='x'))
+
+
+    def test_11_place_reviews_and_atomic_cleanup(self):
+        owner, alice = self.accounts[0]
+        uid, bob = self.accounts[1]
+        place = 'places/reviewed'
+        path = f'{place}/reviews/{uid}'
+        self.assert_status(200, 'PATCH', place, alice,
+                           self.fields(name='Cafe', city='Delft', category='cafe',
+                                       rating=4, ownerId=owner))
+
+        def review(day=1, **changes):
+            body = self.fields(**dict(dict(authorId=uid, author='Bob', rating=0,
+                                           comment='ok'), **changes))
+            body['fields']['createdAt'] = {'timestampValue': f'2026-01-0{day}T00:00:00Z'}
+            return body
+
+        self.assert_status(403, 'PATCH', f'places/missing/reviews/{uid}', bob, review())
+        self.assert_status(403, 'PATCH', f'{place}/reviews/other', bob, review())
+        for token in (alice, None):
+            self.assert_status(403, 'PATCH', path, token, review())
+        invalid = [review(authorId=owner), review(rating=-1), review(rating=6),
+                   review(rating='5'), review(comment='x' * 501), review(comment=1),
+                   review(extra='unexpected'), review(author=42)]
+        for body in invalid:
+            self.assert_status(403, 'PATCH', path, bob, body)
+        self.assert_status(200, 'PATCH', path, bob, review())
+        self.assert_status(403, 'GET', path)
+        self.assert_status(200, 'GET', path, alice)
+        self.assert_status(200, 'GET', f'{place}/reviews', alice)
+        self.assert_status(403, 'PATCH', path, alice, review(authorId=owner))
+        for body in invalid + [review(day=2)]:
+            self.assert_status(403, 'PATCH', path, bob, body)
+        self.assert_status(200, 'PATCH', path, bob, review(rating=5, comment='x' * 500))
+        self.assert_status(403, 'DELETE', path, alice)
+        self.assert_status(403, 'DELETE', path)
+        self.assert_status(200, 'DELETE', path, bob)
+        self.assert_status(200, 'PATCH', path, bob, review())
+        writes = [{'delete': f'projects/{PROJECT}/databases/(default)/documents/{target}'}
+                  for target in (path, place)]
+        for token, expected in ((bob, 403), (alice, 200)):
+            status, _ = request('POST', f'{BASE}:commit', {'writes': writes}, token)
+            self.assertEqual(status, expected)
+        self.assert_status(404, 'GET', path, bob)
 
 
 if __name__ == '__main__':

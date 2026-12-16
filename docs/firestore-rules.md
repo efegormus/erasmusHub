@@ -2,33 +2,33 @@
 
 | Path | Read | Create | Update | Delete |
 | --- | --- | --- | --- | --- |
-| `users/{uid}` and its `experiences/{id}` | Owner | Owner | Owner | Owner |
-| `universities/{id}` | Signed in | Signed in, validated fields | Denied | Denied |
-| `posts/{postId}` | Signed in | `authorId` equals caller UID | Denied | Post author |
-| `posts/{postId}/comments/{id}` | Signed in | `authorId` equals caller UID and parent exists | Denied | Post author, only with parent deletion in the same batch |
-| `reports/{id}` | Denied | `reporterId` equals caller UID | Denied | Denied |
+| `users/{uid}` | Signed in, including list | Owner | Owner | Owner |
+| `users/{uid}/experiences/{id}` | Owner | Owner | Owner | Owner |
+| `universities/{id}` | Signed in | Signed in, pending approval | Denied | Denied |
+| `posts/{postId}` | Signed in | Own author ID | Author, known fields only | Author |
+| `posts/{postId}/comments/{id}` | Signed in | Own author ID, existing post | Denied | Post owner with parent deletion |
+| `reports/{id}` | Denied | Own reporter ID | Denied | Denied |
+| `places/{placeId}` | Signed in | Own owner ID | Owner | Owner |
+| `places/{placeId}/reviews/{uid}` | Signed in | Own UID and author ID | Reviewer | Reviewer or place owner with parent deletion |
 
-Anonymous access, global users listing, places, unspecified collections and
-additional nested paths remain denied. Signup does not need email verification
-to create the owner's profile. A catch-all false rule does not override an
-explicit allow; matching Firestore allow rules are ORed.
+Anonymous access and unspecified paths are denied. Signed-in users can read
+**all profile fields including email and contact details**, even if Matches hides
+the email address. Sign-up can still write the user's own profile before verification.
 
-Universities accept only `name`, `name_lower`, `city`, `country`, and optional
-`imageUrl`. Name must contain 2–100 characters, `name_lower` must
-match `name.lower()`, city/country must be nonempty strings, and `imageUrl`, when
-present, must be a string. These preserve the validation already published in
-the Firebase console. This matches the university
-repository's normalization and immutable document creation flow.
+New universities require `createdBy` equal to the caller UID and `approved` set to
+false alongside the existing validated fields. Approve manually in the console.
+Clients must filter pending records from query results and treat a missing approval
+field on legacy seeds as approved. Rules allow members to read both states.
 
-The post repository deletes comments and their parent post in one batch. The
-comment deletion rule checks the parent's current author and requires the parent
-to be absent after the batch. Standalone comment deletion is denied, including
-for the comment's author. Parent deletion alone does not cascade in Firestore;
-clients must use the repository cleanup flow. Large batches and concurrent new
-comments still require a server-side deletion design if those cases are needed.
+Post edits preserve `authorId`, `universityId` and `createdAt`. University eligibility
+is checked by the app. Count comments with an aggregate query on the subcollection.
+Reports may include a string `comment` of at most 500 characters.
 
-Reports are client write-only; moderation reads require a trusted server/Admin
-SDK. No report payload schema beyond reporter ownership is imposed yet.
+Each review uses the reviewer's UID as its ID. Include `authorId`, `author` (string),
+`rating` (number from 0 through 5), `comment` (string up to 500 characters) and
+`createdAt` (timestamp). Preserve the author ID and creation time on edits.
+Firestore does not cascade deletes. Place owners must include other users' reviews
+in the same delete batch as the place, just as post owners do for comments.
 
 ## Indexes
 
@@ -52,10 +52,11 @@ non-local hosts or a non-demo ID. It creates no real accounts or production data
 ```sh
 firebase emulators:exec --only auth,firestore --project demo-erasmushub-rules \
   'python3 scripts/test_firestore_rules.py'
-firebase deploy --only firestore:rules,firestore:indexes --project erasmushub-group25-2026
 ```
 
-Checks cover profile ownership, anonymous/cross-user denial, atomic mixed-owner
+Onur publishes the rules once the client changes are coordinated.
+
+Checks cover profile ownership, anonymous access, atomic mixed-owner
 writes, university schema validation and immutability, post authorship/deletion,
 comments, atomic comment cleanup, write-only reports, and closed nested paths.
 
