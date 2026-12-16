@@ -37,7 +37,9 @@ transaction; the rules compare the place before and after with `get` and
 `getAfter`. Other users may change only those two place fields. A new place
 needs its creator's review in the same batch and cannot carry the old `rating`
 or `imageUrl` fields; places saved before reviews keep them and the app shows
-the old rating as one review until someone else rates the place.
+the old rating and comment as the creator's review. The creator's first saved
+review removes the old `rating` in the same transaction; only the owner may
+remove it and nobody may set it.
 
 Firestore does not cascade deletes. Place owners must include other users' reviews
 in the same delete batch as the place, just as post owners do for comments.

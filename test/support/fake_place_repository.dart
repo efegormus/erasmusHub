@@ -152,9 +152,13 @@ class FakePlaceRepository implements PlaceRepository {
     final oldRating = oldIndex < 0 ? 0 : list[oldIndex].rating;
     if (oldIndex >= 0) list.removeAt(oldIndex);
     list.insert(0, review);
+    // The creator's first review replaces the old single rating.
+    final legacy = place.ownerId == review.uid ? place.legacyRating : 0;
     places[index] = place.copyWith(
-      ratingCount: place.ratingCount + (oldIndex < 0 ? 1 : 0),
-      ratingTotal: place.ratingTotal - oldRating + review.rating,
+      ratingCount:
+          place.ratingCount + (oldIndex < 0 ? 1 : 0) - (legacy > 0 ? 1 : 0),
+      ratingTotal: place.ratingTotal - oldRating + review.rating - legacy,
+      legacyRating: legacy > 0 ? 0 : null,
       comment: place.ownerId == review.uid ? review.comment : null,
     );
     _changes.add(null);

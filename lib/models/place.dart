@@ -27,6 +27,7 @@ class Place {
     required this.addedBy,
     this.ratingCount = 0,
     this.ratingTotal = 0,
+    this.legacyRating = 0,
     this.ownerId = '',
     this.comment = '',
     this.mapsUrl,
@@ -39,11 +40,32 @@ class Place {
   final String city;
   final PlaceCategory category;
 
-  /// Number of reviews. Each review is a whole number from 1 to 5.
+  /// Number of ratings, including [legacyRating]. Each rating is a whole
+  /// number from 1 to 5.
   final int ratingCount;
 
-  /// Sum of the review ratings.
+  /// Sum of the ratings, including [legacyRating].
   final int ratingTotal;
+
+  /// The creator's rating on a place saved before reviews existed (the old
+  /// 'rating' field, rounded), or 0. Such a place has no review document for
+  /// its creator, so the app shows this rating and [comment] as the
+  /// creator's review until the creator saves it as a real review.
+  final int legacyRating;
+
+  bool get hasLegacyReview => legacyRating > 0;
+
+  /// The creator's old rating and comment as a review, for places saved
+  /// before reviews existed. Null for every other place.
+  PlaceReview? get legacyReview => hasLegacyReview
+      ? PlaceReview(
+          uid: ownerId,
+          rating: legacyRating,
+          authorName: addedBy.isEmpty ? 'Student' : addedBy,
+          comment: comment,
+          createdAt: createdAt,
+        )
+      : null;
 
   /// Average rating between 1 and 5, or 0 when nobody has rated it yet.
   /// With one review it is that review's whole number.
@@ -86,15 +108,17 @@ class Place {
 
     var count = _wholeNumber(map['ratingCount']);
     var total = _wholeNumber(map['ratingTotal']);
-    if (map['ratingCount'] == null && map['rating'] is num) {
-      // Places saved before reviews existed have one rating in 'rating'.
-      final legacy = (map['rating'] as num).round().clamp(0, 5);
-      count = legacy == 0 ? 0 : 1;
-      total = legacy;
-    }
     if (count < 0 || total < count || total > count * 5) {
       count = 0;
       total = 0;
+    }
+    // Places saved before reviews have the creator's rating in 'rating' and
+    // no review document for the creator. It counts as one more rating.
+    final old = map['rating'];
+    final legacy = old is num ? old.round().clamp(0, 5) : 0;
+    if (legacy > 0) {
+      count += 1;
+      total += legacy;
     }
     final mapsUrl = text('mapsUrl');
     final createdAt = map['createdAt'];
@@ -105,6 +129,7 @@ class Place {
       category: PlaceCategory.fromName(map['category']) ?? PlaceCategory.cafe,
       ratingCount: count,
       ratingTotal: total,
+      legacyRating: legacy,
       addedBy: text('addedBy'),
       ownerId: text('ownerId'),
       comment: text('comment'),
@@ -150,6 +175,7 @@ class Place {
     PlaceCategory? category,
     int? ratingCount,
     int? ratingTotal,
+    int? legacyRating,
     String? comment,
     String? mapsUrl,
   }) {
@@ -162,6 +188,7 @@ class Place {
       category: category ?? this.category,
       ratingCount: ratingCount ?? this.ratingCount,
       ratingTotal: ratingTotal ?? this.ratingTotal,
+      legacyRating: legacyRating ?? this.legacyRating,
       addedBy: addedBy,
       ownerId: ownerId,
       comment: comment ?? this.comment,
