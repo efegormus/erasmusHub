@@ -18,8 +18,10 @@ import 'place_links.dart';
 
 /// Add place (11): name, city, category, star rating and an optional
 /// comment, with inline errors and a "Place added" dialog (wireframe page 12).
-/// Optional photo and Google Maps links. With [initial] the same form edits
-/// the student's own place instead.
+/// Optional Google Maps link; students do not add photos. The rating and
+/// comment become the creator's review. With [initial] the same form edits
+/// the details of the student's own place; the rating and comment are then
+/// changed through the review on the place's page.
 class AddPlaceScreen extends StatefulWidget {
   const AddPlaceScreen({super.key, this.initial});
 
@@ -34,7 +36,6 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _comment = TextEditingController();
-  final _photo = TextEditingController();
   final _maps = TextEditingController();
   String? _city;
   PlaceCategory? _category;
@@ -49,12 +50,9 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
     final place = widget.initial;
     if (place != null) {
       _name.text = place.name;
-      _comment.text = place.comment;
-      _photo.text = place.imageUrl ?? '';
       _maps.text = place.mapsUrl ?? '';
       _city = place.city;
       _category = place.category;
-      _rating = place.rating.round().clamp(1, 5);
     }
   }
 
@@ -62,7 +60,6 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
   void dispose() {
     _name.dispose();
     _comment.dispose();
-    _photo.dispose();
     _maps.dispose();
     super.dispose();
   }
@@ -99,7 +96,6 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
         rating: _rating,
         addedBy: addedBy,
         comment: _comment.text,
-        imageUrl: _photo.text,
         mapsUrl: _maps.text,
       );
     } catch (_) {
@@ -120,7 +116,8 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
       name: _name.text.trim(),
       city: _city!,
       category: _category!,
-      rating: _rating.toDouble(),
+      ratingCount: 1,
+      ratingTotal: _rating,
       addedBy: addedBy,
     );
     showAppSnackBar(context, message: '${place.name} saved');
@@ -151,9 +148,6 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
         name: _name.text,
         city: _city!,
         category: _category!,
-        rating: _rating,
-        comment: _comment.text,
-        imageUrl: _photo.text,
         mapsUrl: _maps.text,
       );
     } catch (_) {
@@ -247,34 +241,42 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
                       validator: (value) =>
                           value == null ? 'Choose a category.' : null,
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                    Text('Your rating', style: AppTextStyles.label),
-                    FormField<int>(
-                      validator: (_) =>
-                          _rating == 0 ? 'Give 1 to 5 stars.' : null,
-                      builder: (field) => Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          StarRating(
-                            value: _rating.toDouble(),
-                            size: 28,
-                            onChanged: (value) {
-                              setState(() => _rating = value);
-                              field.didChange(value);
-                            },
-                          ),
-                          if (field.hasError)
-                            Text(field.errorText!, style: errorStyle),
-                        ],
+                    if (!_editing) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      Text('Your rating', style: AppTextStyles.label),
+                      FormField<int>(
+                        validator: (_) =>
+                            _rating == 0 ? 'Give 1 to 5 stars.' : null,
+                        builder: (field) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            StarRating(
+                              value: _rating.toDouble(),
+                              size: 28,
+                              onChanged: (value) {
+                                setState(() => _rating = value);
+                                field.didChange(value);
+                              },
+                            ),
+                            if (field.hasError)
+                              Text(field.errorText!, style: errorStyle),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    AppTextField(
-                      label: 'Comment (optional)',
-                      hintText: 'What did you like?',
-                      controller: _comment,
-                      maxLines: 3,
-                    ),
+                      const SizedBox(height: AppSpacing.md),
+                      AppTextField(
+                        label: 'Comment (optional)',
+                        hintText: 'What did you like?',
+                        controller: _comment,
+                        maxLines: 3,
+                        validator: (value) =>
+                            (value ?? '').trim().length >
+                                PlaceReview.maxCommentLength
+                            ? 'Keep the comment under '
+                                  '${PlaceReview.maxCommentLength} characters.'
+                            : null,
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.md),
                     AppTextField(
                       label: 'Google Maps link (optional)',
@@ -282,14 +284,6 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
                       controller: _maps,
                       keyboardType: TextInputType.url,
                       validator: validateMapsUrl,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    AppTextField(
-                      label: 'Photo link (optional)',
-                      hintText: 'https://…',
-                      controller: _photo,
-                      keyboardType: TextInputType.url,
-                      validator: validatePhotoUrl,
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     AppButton(

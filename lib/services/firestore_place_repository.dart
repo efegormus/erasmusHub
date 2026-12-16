@@ -3,14 +3,20 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/place.dart';
 import 'repositories/place_repository.dart';
 
-/// Places live in places/{id}. Every signed-in user can read them; only the
-/// user whose uid is in ownerId can delete one (see firestore.rules).
+/// Places live in places/{id} and reviews in places/{id}/reviews/{uid}.
+/// Every signed-in user can read them and write their own review; only the
+/// user whose uid is in ownerId can edit or delete a place. The place keeps
+/// ratingCount and ratingTotal, and firestore.rules check that every review
+/// write changes them by exactly the review's rating.
 class FirestorePlaceRepository implements PlaceRepository {
   const FirestorePlaceRepository(this._db);
   final FirebaseFirestore _db;
 
   CollectionReference<Map<String, dynamic>> get _places =>
       _db.collection('places');
+
+  CollectionReference<Map<String, dynamic>> _reviews(String placeId) =>
+      _places.doc(placeId).collection('reviews');
 
   /// Live list for one city, newest first. Sorting happens here instead of
   /// with orderBy, so the query needs no composite index.
@@ -21,37 +27,125 @@ class FirestorePlaceRepository implements PlaceRepository {
       .map(
         (snap) =>
             snap.docs.map((doc) => Place.fromMap(doc.data(), doc.id)).toList()
-              ..sort(_newestFirst),
+              ..sort(newestPlaceFirst),
       );
 
-  /// Firestore picks the document id; place.id is ignored.
+  /// Firestore picks the document id; place.id is ignored. The place and
+  /// its creator's review are written in one batch.
   @override
-  Future<String> createPlace(Place place) async {
+  Future<String> createPlace(Place place, PlaceReview ownerReview) async {
     final doc = _places.doc();
-    await doc.set({
-      ...place.toMap(),
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+    final batch = _db.batch()
+      ..set(doc, {
+        ...place.toMap(),
+        'ratingCount': 1,
+        'ratingTotal': ownerReview.rating,
+        'createdAt': FieldValue.serverTimestamp(),
+      })
+      ..set(doc.collection('reviews').doc(ownerReview.uid), {
+        ...ownerReview.toMap(),
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    await batch.commit();
     return doc.id;
   }
 
-  /// Saves the edited fields. ownerId and createdAt stay as they were, and a
-  /// cleared photo or Maps link is removed from the document.
+  /// Saves the edited details. ownerId, createdAt and the rating fields stay
+  /// as they were, and a cleared Maps link is removed from the document.
   @override
   Future<void> updatePlace(Place place) => _places.doc(place.id).update({
-    ...place.toMap(),
-    if (place.imageUrl == null) 'imageUrl': FieldValue.delete(),
+    ...place.toDetailsMap(),
     if (place.mapsUrl == null) 'mapsUrl': FieldValue.delete(),
   });
 
+  /// Deletes the reviews and the place in one batch, so no review is left
+  /// without its place.
   @override
-  Future<void> deletePlace(String id) => _places.doc(id).delete();
+  Future<void> deletePlace(String id) async {
+    final reviews = await _reviews(id).get();
+    final batch = _db.batch();
+    for (final doc in reviews.docs) {
+      batch.delete(doc.reference);
+    }
+    batch.delete(_places.doc(id));
+    await batch.commit();
+  }
+
+  @override
+  Stream<List<PlaceReview>> watchReviews(String placeId) => _reviews(placeId)
+      .snapshots()
+      .map(
+        (snap) =>
+            snap.docs
+                .map((doc) => PlaceReview.fromMap(doc.data(), doc.id))
+                .toList()
+              ..sort(newestReviewFirst),
+      );
+
+  @override
+  Future<void> saveReview(String placeId, PlaceReview review) =>
+      _db.runTransaction((tx) async {
+        final placeRef = _places.doc(placeId);
+        final reviewRef = _reviews(placeId).doc(review.uid);
+        final place = await tx.get(placeRef);
+        final old = await tx.get(reviewRef);
+        final data = place.data();
+        if (data == null) throw StateError('This place was deleted.');
+        final count = _int(data['ratingCount']);
+        final total = _int(data['ratingTotal']);
+        final oldRating = old.exists ? _int(old.data()!['rating']) : 0;
+        tx.update(placeRef, {
+          'ratingCount': old.exists ? count : count + 1,
+          'ratingTotal': total - oldRating + review.rating,
+          if (data['ownerId'] == review.uid) 'comment': review.comment,
+        });
+        if (old.exists) {
+          tx.update(reviewRef, {
+            ...review.toMap(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        } else {
+          tx.set(reviewRef, {
+            ...review.toMap(),
+            'createdAt': FieldValue.serverTimestamp(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        }
+      });
+
+  @override
+  Future<void> deleteReview(String placeId, String uid) => _db.runTransaction((
+    tx,
+  ) async {
+    final placeRef = _places.doc(placeId);
+    final reviewRef = _reviews(placeId).doc(uid);
+    final place = await tx.get(placeRef);
+    final old = await tx.get(reviewRef);
+    final data = place.data();
+    if (data == null || !old.exists) return;
+    tx.update(placeRef, {
+      'ratingCount': _int(data['ratingCount']) - 1,
+      'ratingTotal': _int(data['ratingTotal']) - _int(old.data()!['rating']),
+      if (data['ownerId'] == uid) 'comment': '',
+    });
+    tx.delete(reviewRef);
+  });
 }
+
+/// The raw stored number, 0 when missing. Matches the defaults that
+/// firestore.rules use, so the transaction and the rules agree.
+int _int(Object? value) => value is int ? value : 0;
 
 /// A place that was just added has no server time yet (null), so it is
 /// treated as the newest.
-int _newestFirst(Place a, Place b) {
-  final ad = a.createdAt, bd = b.createdAt;
+int newestPlaceFirst(Place a, Place b) =>
+    _newestFirst(a.createdAt, b.createdAt);
+
+int newestReviewFirst(PlaceReview a, PlaceReview b) =>
+    _newestFirst(a.updatedAt ?? a.createdAt, b.updatedAt ?? b.createdAt);
+
+int _newestFirst(DateTime? ad, DateTime? bd) {
   if (ad == null && bd == null) return 0;
   if (ad == null) return -1;
   if (bd == null) return 1;

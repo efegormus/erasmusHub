@@ -7,7 +7,9 @@
 //   flutter run -t tool/seed_places.dart
 //
 // The signed-in user becomes the owner of the demo places, so firestore.rules
-// accept the writes. Running it again is safe: existing documents are skipped.
+// accept the writes. Each place gets one review from that user with a whole
+// number rating (one rater cannot give 4.7). Running it again is safe:
+// existing documents are skipped.
 // Lund gets no places on purpose, to show the empty state.
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:erasmus_hub/firebase_options.dart';
@@ -22,7 +24,8 @@ const List<Place> seedPlaces = [
     name: 'Dok Coffee',
     city: 'Delft',
     category: PlaceCategory.cafe,
-    rating: 4.5,
+    ratingCount: 1,
+    ratingTotal: 5,
     addedBy: 'Rümeysa Ş.',
     comment: 'Great flat white, quiet in the mornings.',
     mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Dok+Coffee+Delft',
@@ -32,7 +35,8 @@ const List<Place> seedPlaces = [
     name: 'Kantine Oost',
     city: 'Delft',
     category: PlaceCategory.food,
-    rating: 3.9,
+    ratingCount: 1,
+    ratingTotal: 4,
     addedBy: 'İbrahim Halil A.',
   ),
   Place(
@@ -40,7 +44,8 @@ const List<Place> seedPlaces = [
     name: 'Oude Kerk',
     city: 'Delft',
     category: PlaceCategory.sights,
-    rating: 5,
+    ratingCount: 1,
+    ratingTotal: 5,
     addedBy: 'Rümeysa Ş.',
     mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Oude+Kerk+Delft',
   ),
@@ -49,7 +54,8 @@ const List<Place> seedPlaces = [
     name: 'Café Kobus Kuch',
     city: 'Delft',
     category: PlaceCategory.cafe,
-    rating: 4.2,
+    ratingCount: 1,
+    ratingTotal: 4,
     addedBy: 'Elif K.',
   ),
   Place(
@@ -57,7 +63,8 @@ const List<Place> seedPlaces = [
     name: 'Kofi',
     city: 'Delft',
     category: PlaceCategory.nightlife,
-    rating: 3.5,
+    ratingCount: 1,
+    ratingTotal: 3,
     addedBy: 'İbrahim Halil A.',
   ),
   Place(
@@ -65,7 +72,8 @@ const List<Place> seedPlaces = [
     name: 'Café Linné',
     city: 'Uppsala',
     category: PlaceCategory.cafe,
-    rating: 4.5,
+    ratingCount: 1,
+    ratingTotal: 5,
     addedBy: 'Mert Y.',
   ),
   Place(
@@ -73,7 +81,8 @@ const List<Place> seedPlaces = [
     name: 'Uppsala Cathedral',
     city: 'Uppsala',
     category: PlaceCategory.sights,
-    rating: 4.8,
+    ratingCount: 1,
+    ratingTotal: 5,
     addedBy: 'Mert Y.',
   ),
   Place(
@@ -81,7 +90,8 @@ const List<Place> seedPlaces = [
     name: 'Mercato Centrale',
     city: 'Milan',
     category: PlaceCategory.food,
-    rating: 4,
+    ratingCount: 1,
+    ratingTotal: 4,
     addedBy: 'Zeynep A.',
   ),
   Place(
@@ -89,7 +99,8 @@ const List<Place> seedPlaces = [
     name: 'Café Central',
     city: 'Vienna',
     category: PlaceCategory.cafe,
-    rating: 4.3,
+    ratingCount: 1,
+    ratingTotal: 4,
     addedBy: 'Can D.',
   ),
 ];
@@ -140,6 +151,16 @@ class _SeedScreenState extends State<_SeedScreen> {
             ...place.toMap(),
             'ownerId': user.uid,
             'createdAt': FieldValue.serverTimestamp(),
+          });
+          tx.set(ref.collection('reviews').doc(user.uid), {
+            ...PlaceReview(
+              uid: user.uid,
+              rating: place.ratingTotal,
+              authorName: place.addedBy,
+              comment: place.comment,
+            ).toMap(),
+            'createdAt': FieldValue.serverTimestamp(),
+            'updatedAt': FieldValue.serverTimestamp(),
           });
           return true;
         });

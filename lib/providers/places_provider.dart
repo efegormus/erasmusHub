@@ -6,7 +6,17 @@ import '../models/place.dart';
 import '../services/preferences_service.dart';
 import '../services/repositories/place_repository.dart';
 
-/// Places list for the selected city, the category filter, and the loading,
+/// How the Places list is ordered.
+enum PlaceSort {
+  newest('Newest'),
+  topRated('Top rated');
+
+  const PlaceSort(this.label);
+  final String label;
+}
+
+/// Places list for the selected city, the category filter, the sort order
+/// and the loading,
 /// empty and error states. The Places and Add place screens share this one
 /// provider, so a place added on one screen appears on the other at once.
 /// Screens never talk to Firestore directly.
@@ -31,6 +41,7 @@ class PlacesProvider extends ChangeNotifier {
   /// Null until a city is restored from preferences or picked on screen.
   String? _city;
   PlaceCategory? _category;
+  PlaceSort _sort = PlaceSort.newest;
   List<Place> _places = const [];
   bool _isLoading = true;
   Object? _error;
@@ -41,13 +52,35 @@ class PlacesProvider extends ChangeNotifier {
   /// Null means "All".
   PlaceCategory? get category => _category;
 
+  PlaceSort get sort => _sort;
+
   /// Every place in [city], before the category filter.
   List<Place> get places => _places;
 
-  /// Places in [city] that match [category].
-  List<Place> get visiblePlaces => _category == null
-      ? _places
-      : _places.where((p) => p.category == _category).toList();
+  /// Places in [city] that match [category], in [sort] order. The
+  /// repository already sends them newest first.
+  List<Place> get visiblePlaces {
+    final list = _category == null
+        ? List.of(_places)
+        : _places.where((p) => p.category == _category).toList();
+    if (_sort != PlaceSort.topRated) return list;
+    // List.sort is not stable, so the original position breaks ties and
+    // equal places stay newest first.
+    final position = {for (var i = 0; i < list.length; i++) list[i].id: i};
+    return list..sort((a, b) {
+      final byRating = _topRated(a, b);
+      return byRating != 0
+          ? byRating
+          : position[a.id]!.compareTo(position[b.id]!);
+    });
+  }
+
+  /// Highest average first; with the same average, more reviews first.
+  /// Places nobody has rated go last.
+  static int _topRated(Place a, Place b) {
+    final byAverage = b.rating.compareTo(a.rating);
+    return byAverage != 0 ? byAverage : b.ratingCount.compareTo(a.ratingCount);
+  }
 
   bool get isLoading => _isLoading;
   Object? get error => _error;
@@ -94,6 +127,12 @@ class PlacesProvider extends ChangeNotifier {
     await _save(() => _preferences.writePlacesCategory(category?.name));
   }
 
+  void setSort(PlaceSort sort) {
+    if (sort == _sort) return;
+    _sort = sort;
+    _notify();
+  }
+
   /// Shows the list a new place was added to, with no category filter.
   Future<void> showCity(String city) async {
     await setCategory(null);
@@ -102,7 +141,8 @@ class PlacesProvider extends ChangeNotifier {
 
   void retry() => _subscribe();
 
-  /// Saves a new place for the signed-in user and returns its id.
+  /// Saves a new place for the signed-in user, with the user's rating and
+  /// comment as its first review, and returns its id.
   /// Errors are passed on so the screen can show them.
   Future<String> addPlace({
     required String name,
@@ -111,42 +151,91 @@ class PlacesProvider extends ChangeNotifier {
     required int rating,
     required String addedBy,
     String comment = '',
-    String imageUrl = '',
     String mapsUrl = '',
   }) {
     final uid = _uid;
     if (uid == null) {
       return Future.error(StateError('Sign in to add a place.'));
     }
+    if (rating < 1 || rating > 5) {
+      return Future.error(ArgumentError.value(rating, 'rating', '1 to 5'));
+    }
+    final author = _authorName(addedBy);
     return _repository.createPlace(
       Place(
         id: '',
         name: name.trim(),
         city: city,
         category: category,
-        rating: rating.toDouble(),
-        addedBy: addedBy.trim().isEmpty ? 'Student' : addedBy.trim(),
+        ratingCount: 1,
+        ratingTotal: rating,
+        addedBy: author,
         ownerId: uid,
         comment: comment.trim(),
-        imageUrl: imageUrl.trim().isEmpty ? null : imageUrl.trim(),
         mapsUrl: mapsUrl.trim().isEmpty ? null : mapsUrl.trim(),
+      ),
+      PlaceReview(
+        uid: uid,
+        rating: rating,
+        authorName: author,
+        comment: comment.trim(),
       ),
     );
   }
 
+  /// Reviews of one place for the detail screen, newest first.
+  Stream<List<PlaceReview>> watchReviews(String placeId) =>
+      _repository.watchReviews(placeId);
+
+  /// Adds or changes the signed-in user's review. Anyone signed in can
+  /// review any place, including places other students added.
+  Future<void> saveReview(
+    Place place, {
+    required int rating,
+    required String authorName,
+    String comment = '',
+  }) {
+    final uid = _uid;
+    if (uid == null) {
+      return Future.error(StateError('Sign in to rate a place.'));
+    }
+    if (rating < 1 || rating > 5) {
+      return Future.error(ArgumentError.value(rating, 'rating', '1 to 5'));
+    }
+    return _repository.saveReview(
+      place.id,
+      PlaceReview(
+        uid: uid,
+        rating: rating,
+        authorName: _authorName(authorName),
+        comment: comment.trim(),
+      ),
+    );
+  }
+
+  /// Removes the signed-in user's review of [place].
+  Future<void> deleteReview(Place place) {
+    final uid = _uid;
+    if (uid == null) {
+      return Future.error(StateError('Sign in to change your review.'));
+    }
+    return _repository.deleteReview(place.id, uid);
+  }
+
+  static String _authorName(String name) =>
+      name.trim().isEmpty ? 'Student' : name.trim();
+
   /// Only the student who added a place can edit it.
   bool canEdit(Place place) => place.isOwnedBy(_uid);
 
-  /// Saves the edited fields of the signed-in user's own place. The list
+  /// Saves the edited details of the signed-in user's own place. The list
   /// updates from the Firestore stream. An empty link removes that link.
+  /// The owner changes their rating and comment through their review.
   Future<void> updatePlace(
     Place place, {
     required String name,
     required String city,
     required PlaceCategory category,
-    required int rating,
-    String comment = '',
-    String imageUrl = '',
     String mapsUrl = '',
   }) {
     if (!canEdit(place)) {
@@ -157,9 +246,6 @@ class PlacesProvider extends ChangeNotifier {
         name: name.trim(),
         city: city,
         category: category,
-        rating: rating.toDouble(),
-        comment: comment.trim(),
-        imageUrl: imageUrl,
         mapsUrl: mapsUrl,
       ),
     );

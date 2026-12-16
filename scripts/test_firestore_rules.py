@@ -247,99 +247,201 @@ class OwnerRulesTest(unittest.TestCase):
                      'universities/tu-delft/private/data'):
             self.assert_status(403, 'PATCH', path, alice, self.fields(reporterId=uid, authorId=uid))
 
+    # Places and reviews are written in batches, like the app's batch and
+    # transactions, because every review write must move the place's
+    # ratingCount and ratingTotal by exactly that review.
+    @staticmethod
+    def doc_name(path):
+        return f'projects/{PROJECT}/databases/(default)/documents/{path}'
+
+    @classmethod
+    def write(cls, path, stamps=(), mask=None, **values):
+        """One update write. stamps get the server time; mask keeps the
+        other fields of an existing document, like DocumentReference.update."""
+        item = {'update': {'name': cls.doc_name(path), **cls.fields(**values)}}
+        if mask is not None:
+            item['updateMask'] = {'fieldPaths': list(mask) + list(values)}
+        if stamps:
+            item['updateTransforms'] = [
+                {'fieldPath': f, 'setToServerValue': 'REQUEST_TIME'} for f in stamps]
+        return item
+
+    @classmethod
+    def delete(cls, path):
+        return {'delete': cls.doc_name(path)}
+
+    def commit(self, expected, token, *writes):
+        status, result = request('POST', f'{BASE}:commit',
+                                 {'writes': list(writes)}, token)
+        self.assertEqual(status, expected,
+                         result.get('error', {}).get('message', '') if isinstance(result, dict) else '')
+
+    def review(self, place, uid, rating, comment='', name='Student'):
+        return self.write(f'{place}/reviews/{uid}', stamps=('createdAt', 'updatedAt'),
+                          authorId=uid, author=name, rating=rating, comment=comment)
+
+    def new_place(self, path, uid, token, rating=4, expected=200, **extra):
+        place = dict(name='Dok Coffee', city='Delft', category='cafe',
+                     addedBy='Alice', ownerId=uid, comment='Nice',
+                     ratingCount=1, ratingTotal=rating, **extra)
+        self.commit(expected, token,
+                    self.write(path, stamps=('createdAt',), **place),
+                    self.review(path, uid, rating, 'Nice', 'Alice'))
+        return place
+
+    def place_fields(self, path, token):
+        result = self.assert_status(200, 'GET', path, token)
+        return {k: next(iter(v.values())) for k, v in result['fields'].items()}
+
     def test_09_places_require_own_owner_and_only_owner_can_delete(self):
         alice_uid, alice = self.accounts[0]
         bob_uid, bob = self.accounts[1]
-        valid = dict(name='Dok Coffee', city='Delft', category='cafe',
-                     rating=4, addedBy='Alice', ownerId=alice_uid)
         path = 'places/place1'
-        self.assert_status(403, 'PATCH', path, None, self.fields(**valid))
-        self.assert_status(403, 'PATCH', path, bob, self.fields(**valid))
-        self.assert_status(403, 'PATCH', 'places/bad-category', alice,
-                           self.fields(**{**valid, 'category': 'museum'}))
-        self.assert_status(403, 'PATCH', 'places/bad-rating', alice,
-                           self.fields(**{**valid, 'rating': 9}))
-        self.assert_status(200, 'PATCH', path, alice, self.fields(**valid))
+        # A place cannot be created without its creator's review any more.
+        self.assert_status(403, 'PATCH', path, alice, self.fields(
+            name='Dok Coffee', city='Delft', category='cafe', addedBy='Alice',
+            ownerId=alice_uid, ratingCount=1, ratingTotal=4))
+        self.new_place(path, alice_uid, None, expected=403)
+        self.new_place(path, alice_uid, bob, expected=403)
+        self.new_place('places/bad-extra', alice_uid, alice, expected=403, extra='x')
+        # The rating in the place must match the review.
+        place = dict(name='Dok Coffee', city='Delft', category='cafe',
+                     addedBy='Alice', ownerId=alice_uid, ratingCount=1, ratingTotal=5)
+        self.commit(403, alice, self.write('places/bad-total', **place),
+                    self.review('places/bad-total', alice_uid, 4))
+        self.commit(403, alice, self.write('places/bad-count', **dict(place, ratingCount=2, ratingTotal=8)),
+                    self.review('places/bad-count', alice_uid, 4))
+        self.commit(403, alice,
+                    self.write('places/bad-category', **dict(place, ratingTotal=4, category='museum')),
+                    self.review('places/bad-category', alice_uid, 4))
+        # New places get no single 'rating' and no photo.
+        self.new_place('places/photo', alice_uid, alice, expected=403,
+                       imageUrl='https://example.com/a.jpg')
+        self.commit(403, alice,
+                    self.write('places/legacy', **dict(place, ratingTotal=4, rating=4)),
+                    self.review('places/legacy', alice_uid, 4))
+        self.new_place(path, alice_uid, alice)
         for token in (alice, bob):
             self.assert_status(200, 'GET', path, token)
             self.assert_status(200, 'GET', 'places', token)
+            self.assert_status(200, 'GET', f'{path}/reviews', token)
         self.assert_status(403, 'GET', path, None)
+        self.assert_status(403, 'GET', f'{path}/reviews', None)
         self.assert_status(403, 'DELETE', path, bob)
-        self.assert_status(200, 'DELETE', path, alice)
+        # Deleting the place takes its reviews with it in one batch.
+        self.commit(403, bob, self.delete(f'{path}/reviews/{alice_uid}'),
+                    self.delete(path))
+        self.commit(200, alice, self.delete(f'{path}/reviews/{alice_uid}'),
+                    self.delete(path))
+        self.assert_status(404, 'GET', f'{path}/reviews/{alice_uid}', alice)
 
     def test_10_place_owner_can_edit_and_links_are_checked(self):
         alice_uid, alice = self.accounts[0]
         bob_uid, bob = self.accounts[1]
-        valid = dict(name='Dok Coffee', city='Delft', category='cafe',
-                     rating=4, addedBy='Alice', ownerId=alice_uid)
         path = 'places/place2'
         maps = 'https://maps.app.goo.gl/abc123'
-        self.assert_status(200, 'PATCH', path, alice,
-                           self.fields(**valid, mapsUrl=maps,
-                                       imageUrl='https://example.com/a.jpg'))
-        edited = dict(valid, name='Dok Coffee Bar', rating=5)
-        self.assert_status(200, 'PATCH', path, alice, self.fields(**edited))
-        self.assert_status(200, 'PATCH', path, alice, self.fields(
-            **edited, mapsUrl='https://www.google.com/maps/place/Delft'))
-        self.assert_status(403, 'PATCH', path, bob, self.fields(**edited))
-        self.assert_status(403, 'PATCH', path, None, self.fields(**edited))
-        self.assert_status(403, 'PATCH', path, alice,
-                           self.fields(**dict(edited, ownerId=bob_uid)))
+        self.new_place(path, alice_uid, alice, mapsUrl=maps)
+        edit = lambda **v: self.write(path, mask=(), **v)
+        self.commit(200, alice, edit(name='Dok Coffee Bar', city='Delft', category='cafe'))
+        self.commit(200, alice, edit(mapsUrl='https://www.google.com/maps/place/Delft'))
+        self.commit(403, bob, edit(name='Taken over'))
+        self.commit(403, None, edit(name='Anonymous'))
+        self.commit(403, alice, edit(ownerId=bob_uid))
+        # Ratings change only through reviews, even for the owner.
+        self.commit(403, alice, edit(ratingTotal=5))
+        self.commit(403, alice, edit(rating=5))
         for bad in ('http://maps.app.goo.gl/x', 'https://evil.com/maps',
                     'https://google.com.evil.com/maps'):
             with self.subTest(mapsUrl=bad):
-                self.assert_status(403, 'PATCH', path, alice,
-                                   self.fields(**edited, mapsUrl=bad))
-                self.assert_status(403, 'PATCH', 'places/bad-maps', alice,
-                                   self.fields(**valid, mapsUrl=bad))
-        self.assert_status(403, 'PATCH', path, alice,
-                           self.fields(**edited, imageUrl='http://example.com/a.jpg'))
-        self.assert_status(403, 'PATCH', path, alice,
-                           self.fields(**edited, extra='x'))
+                self.commit(403, alice, edit(mapsUrl=bad))
+                self.new_place('places/bad-maps', alice_uid, alice,
+                               expected=403, mapsUrl=bad)
+        self.commit(403, alice, edit(imageUrl='http://example.com/a.jpg'))
+        self.commit(403, alice, edit(extra='x'))
+        self.assertEqual(self.place_fields(path, alice)['name'], 'Dok Coffee Bar')
 
+    def test_11_anyone_reviews_once_and_the_average_follows(self):
+        alice_uid, alice = self.accounts[0]
+        bob_uid, bob = self.accounts[1]
+        path = 'places/place3'
+        self.new_place(path, alice_uid, alice, rating=5)
+        mine = f'{path}/reviews/{bob_uid}'
+        counts = lambda c, t: self.write(path, mask=(), ratingCount=c, ratingTotal=t)
 
-    def test_11_place_reviews_and_atomic_cleanup(self):
-        owner, alice = self.accounts[0]
-        uid, bob = self.accounts[1]
-        place = 'places/reviewed'
-        path = f'{place}/reviews/{uid}'
-        self.assert_status(200, 'PATCH', place, alice,
-                           self.fields(name='Cafe', city='Delft', category='cafe',
-                                       rating=4, ownerId=owner))
+        # Bob did not add the place but can review it, with the place's
+        # numbers moving by exactly his rating.
+        self.commit(403, bob, self.review(path, bob_uid, 3))
+        self.commit(403, bob, self.review(path, bob_uid, 3), counts(2, 9))
+        self.commit(403, bob, self.review(path, bob_uid, 3), counts(3, 8))
+        # Ratings are whole numbers from 1 to 5.
+        for bad in (0, 6):
+            self.commit(403, bob, self.review(path, bob_uid, bad), counts(2, 5 + bad))
+        status, _ = request('POST', f'{BASE}:commit', {'writes': [
+            {'update': {'name': self.doc_name(mine), 'fields': {
+                'rating': {'doubleValue': 3.5}, 'comment': {'stringValue': ''},
+                'authorId': {'stringValue': bob_uid}, 'author': {'stringValue': 'Bob'}}},
+             'updateTransforms': [{'fieldPath': f, 'setToServerValue': 'REQUEST_TIME'}
+                                  for f in ('createdAt', 'updatedAt')]},
+            {'update': {'name': self.doc_name(path), 'fields': {
+                'ratingCount': {'integerValue': '2'}, 'ratingTotal': {'doubleValue': 8.5}}},
+             'updateMask': {'fieldPaths': ['ratingCount', 'ratingTotal']}}]}, bob)
+        self.assertEqual(status, 403)
+        # Nobody writes a review in someone else's name.
+        self.commit(403, alice, self.review(path, bob_uid, 3), counts(2, 8))
+        # Comments stay short; no other fields, a string author, and the
+        # author ID and document ID are the reviewer's own UID.
+        self.commit(403, bob, self.review(path, bob_uid, 3, 'x' * 501), counts(2, 8))
+        wrong = self.review(path, bob_uid, 3)
+        for change in ({'extra': {'stringValue': 'x'}}, {'author': {'integerValue': '42'}},
+                       {'authorId': {'stringValue': alice_uid}},
+                       {'rating': {'stringValue': '3'}}, {'comment': {'integerValue': '1'}}):
+            with self.subTest(change=change):
+                bad = {**wrong, 'update': {**wrong['update'],
+                       'fields': {**wrong['update']['fields'], **change}}}
+                self.commit(403, bob, bad, counts(2, 8))
+        self.commit(403, bob, self.review(path, 'other', 3), counts(2, 8))
+        self.commit(403, bob, self.review('places/missing', bob_uid, 3))
+        self.commit(200, bob, self.review(path, bob_uid, 3, 'Nice view', 'Bob'), counts(2, 8))
+        self.assertEqual(self.place_fields(path, bob)['ratingTotal'], '8')
 
-        def review(day=1, **changes):
-            body = self.fields(**dict(dict(authorId=uid, author='Bob', rating=0,
-                                           comment='ok'), **changes))
-            body['fields']['createdAt'] = {'timestampValue': f'2026-01-0{day}T00:00:00Z'}
-            return body
+        # Only one review each: a second create is an update and must keep
+        # the count.
+        update = lambda rating: self.write(mine, mask=(), stamps=('updatedAt',),
+                                           rating=rating, comment='Changed', author='Bob')
+        self.commit(403, bob, update(4), counts(3, 9))
+        self.commit(200, bob, update(4), counts(2, 9))
+        # A non-owner changes only the rating fields of the place, and
+        # cannot touch the creator's comment.
+        self.commit(403, bob, update(4), self.write(path, mask=(), comment='Mine now'))
+        self.commit(403, bob, update(4), self.write(path, mask=(), name='Renamed'))
+        # Alice cannot edit or delete Bob's review.
+        self.commit(403, alice, self.delete(mine), counts(1, 5))
+        # The owner's comment mirrors her own review.
+        own = f'{path}/reviews/{alice_uid}'
+        self.commit(200, alice,
+                    self.write(own, mask=(), stamps=('updatedAt',), rating=5,
+                               comment='Updated', author='Alice'),
+                    self.write(path, mask=(), comment='Updated'))
+        # Bob removes his review and the numbers go back.
+        self.commit(403, bob, self.delete(mine))
+        self.commit(403, bob, self.delete(mine), counts(1, 4))
+        self.commit(200, bob, self.delete(mine), counts(1, 5))
+        fields = self.place_fields(path, alice)
+        self.assertEqual((fields['ratingCount'], fields['ratingTotal']), ('1', '5'))
 
-        self.assert_status(403, 'PATCH', f'places/missing/reviews/{uid}', bob, review())
-        self.assert_status(403, 'PATCH', f'{place}/reviews/other', bob, review())
-        for token in (alice, None):
-            self.assert_status(403, 'PATCH', path, token, review())
-        invalid = [review(authorId=owner), review(rating=-1), review(rating=6),
-                   review(rating='5'), review(comment='x' * 501), review(comment=1),
-                   review(extra='unexpected'), review(author=42)]
-        for body in invalid:
-            self.assert_status(403, 'PATCH', path, bob, body)
-        self.assert_status(200, 'PATCH', path, bob, review())
-        self.assert_status(403, 'GET', path)
-        self.assert_status(200, 'GET', path, alice)
-        self.assert_status(200, 'GET', f'{place}/reviews', alice)
-        self.assert_status(403, 'PATCH', path, alice, review(authorId=owner))
-        for body in invalid + [review(day=2)]:
-            self.assert_status(403, 'PATCH', path, bob, body)
-        self.assert_status(200, 'PATCH', path, bob, review(rating=5, comment='x' * 500))
-        self.assert_status(403, 'DELETE', path, alice)
-        self.assert_status(403, 'DELETE', path)
-        self.assert_status(200, 'DELETE', path, bob)
-        self.assert_status(200, 'PATCH', path, bob, review())
-        writes = [{'delete': f'projects/{PROJECT}/databases/(default)/documents/{target}'}
-                  for target in (path, place)]
-        for token, expected in ((bob, 403), (alice, 200)):
-            status, _ = request('POST', f'{BASE}:commit', {'writes': writes}, token)
-            self.assertEqual(status, expected)
-        self.assert_status(404, 'GET', path, bob)
+    def test_12_old_places_without_counts_can_be_reviewed(self):
+        alice_uid, alice = self.accounts[0]
+        bob_uid, bob = self.accounts[1]
+        path = 'places/legacy-place'
+        # Places saved before reviews have only 'rating'. The emulator lets
+        # the test write one directly through a demo-only admin header.
+        status, _ = request('PATCH', f'{BASE}/{path}', self.fields(
+            name='Old', city='Delft', category='cafe', addedBy='Alice',
+            ownerId=alice_uid, rating=4), 'owner')
+        self.assertEqual(status, 200)
+        self.commit(200, bob, self.review(path, bob_uid, 2),
+                    self.write(path, mask=(), ratingCount=1, ratingTotal=2))
+        self.commit(200, alice, self.write(path, mask=(), name='Old Café'))
 
 
 if __name__ == '__main__':

@@ -40,18 +40,15 @@ void main() {
     await pumpApp(tester, path: '/places', preferencesService: delft());
     expect(find.text('Dok Coffee'), findsOneWidget);
     expect(find.text('Café · Delft'), findsWidgets);
-    expect(find.text('4.5'), findsOneWidget);
+    // One review per seed place, so the rating is a whole number.
+    expect(find.text('5 · 1 review'), findsWidgets);
+    expect(find.textContaining('4.5'), findsNothing);
     expect(find.text('Café Linné'), findsNothing);
-    // Thumbnails: network photos (tests return HTTP 400, so the error
-    // builder shows the local logo) and the local logo when a place has
-    // no photo link.
+    // Students add no photos: the card shows the category icon.
+    expect(find.byIcon(Icons.local_cafe_outlined), findsWidgets);
     expect(
       find.byWidgetPredicate((w) => w is Image && w.image is NetworkImage),
-      findsWidgets,
-    );
-    expect(
-      find.byWidgetPredicate((w) => w is Image && w.image is AssetImage),
-      findsWidgets,
+      findsNothing,
     );
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Sights'));
@@ -306,8 +303,11 @@ void main() {
       'Dok Coffee',
     );
 
+    // Rating and comment are changed through the review, not here.
+    expect(find.text('Your rating'), findsNothing);
+    expect(fields, findsNWidgets(2));
     await tester.enterText(fields.first, 'Dok Coffee Bar');
-    await tester.enterText(fields.at(2), 'https://maps.app.goo.gl/dok123');
+    await tester.enterText(fields.at(1), 'https://maps.app.goo.gl/dok123');
     final save = find.widgetWithText(FilledButton, 'Save changes');
     await tester.ensureVisible(save);
     await tester.tap(save);
@@ -321,6 +321,8 @@ void main() {
     expect(saved.mapsUrl, 'https://maps.app.goo.gl/dok123');
     expect(saved.ownerId, 'test-user');
     expect(saved.city, 'Delft');
+    expect(saved.ratingCount, 1);
+    expect(saved.ratingTotal, 5);
   });
 
   testWidgets('A failed edit keeps the form open with an error', (
@@ -398,8 +400,9 @@ void main() {
     );
     await tester.ensureVisible(find.byTooltip('Rate 5 of 5 stars'));
     await tester.tap(find.byTooltip('Rate 5 of 5 stars'));
+    // No photo field: students do not add pictures.
+    expect(find.text('Photo link (optional)'), findsNothing);
     await tester.enterText(fields.at(2), 'https://bing.com/maps/fika');
-    await tester.enterText(fields.at(3), 'http://example.com/fika.jpg');
     final save = find.widgetWithText(FilledButton, 'Save place');
     await tester.ensureVisible(save);
     await tester.tap(save);
@@ -408,17 +411,224 @@ void main() {
       find.text('Use a Google Maps link (google.com/maps or maps.app.goo.gl).'),
       findsOneWidget,
     );
-    expect(find.text('Photo link must start with https://'), findsOneWidget);
     expect(find.text('Place added'), findsNothing);
 
     await tester.enterText(fields.at(2), 'https://maps.app.goo.gl/fika1');
-    await tester.enterText(fields.at(3), 'https://example.com/fika.jpg');
     await tester.ensureVisible(save);
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(find.text('Place added'), findsOneWidget);
     final saved = repository.places.first;
     expect(saved.mapsUrl, 'https://maps.app.goo.gl/fika1');
-    expect(saved.imageUrl, 'https://example.com/fika.jpg');
   });
+
+  testWidgets('A new place starts with the creator\'s review', (tester) async {
+    largePhone(tester);
+    final repository = FakePlaceRepository.withSeed();
+    await pumpApp(tester, path: '/places/new', placeRepository: repository);
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.first, 'Fika Corner');
+    await pickFromDropdown<String>(
+      tester,
+      find.byType(DropdownButtonFormField<String>),
+      'Uppsala',
+    );
+    await pickFromDropdown<PlaceCategory>(
+      tester,
+      find.byType(DropdownButtonFormField<PlaceCategory>),
+      'Café',
+    );
+    await tester.ensureVisible(find.byTooltip('Rate 4 of 5 stars'));
+    await tester.tap(find.byTooltip('Rate 4 of 5 stars'));
+    await tester.enterText(fields.at(1), 'Cinnamon buns');
+    final save = find.widgetWithText(FilledButton, 'Save place');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    final saved = repository.places.first;
+    expect(saved.ratingCount, 1);
+    expect(saved.ratingTotal, 4);
+    final review = repository.reviews[saved.id]!.single;
+    expect(review.uid, 'test-user');
+    expect(review.rating, 4);
+    expect(review.comment, 'Cinnamon buns');
+  });
+
+  testWidgets('The card shows at most two lines of the comment', (
+    tester,
+  ) async {
+    largePhone(tester);
+    final long = List.filled(40, 'really good coffee').join(' ');
+    final repository = FakePlaceRepository.withSeed();
+    await repository.saveReview(
+      'demo-p1',
+      PlaceReview(uid: 'test-user', rating: 5, authorName: 'Me', comment: long),
+    );
+    await pumpApp(
+      tester,
+      path: '/places',
+      placeRepository: repository,
+      preferencesService: delft(),
+    );
+    final comment = tester.widget<Text>(find.text('“$long”'));
+    expect(comment.maxLines, 2);
+    expect(comment.overflow, TextOverflow.ellipsis);
+  });
+
+  testWidgets('Anyone can rate an existing place; the average updates', (
+    tester,
+  ) async {
+    largePhone(tester);
+    final long = List.filled(20, 'lovely old church').join(' ');
+    final repository = FakePlaceRepository.withSeed();
+    await pumpApp(
+      tester,
+      path: '/places',
+      placeRepository: repository,
+      preferencesService: delft(),
+    );
+    final before = repository.places.length;
+    // Oude Kerk was added by someone else.
+    expect(find.byTooltip('Edit Oude Kerk'), findsNothing);
+    await tester.tap(find.text('Oude Kerk'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reviews (1)'), findsOneWidget);
+    expect(find.text('Added by Rümeysa Ş.'), findsOneWidget);
+    await tester.tap(find.text('Rate this place'));
+    await tester.pumpAndSettle();
+    // Saving without stars asks for a rating.
+    await tester.tap(find.text('Save review'));
+    await tester.pump();
+    expect(find.text('Give 1 to 5 stars.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Rate 3 of 5 stars').last);
+    await tester.enterText(find.byType(TextField).last, long);
+    await tester.tap(find.text('Save review'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Thanks! Your review was added'), findsOneWidget);
+    expect(find.text('Reviews (2)'), findsOneWidget);
+    // (5 + 3) / 2: an average of several reviews has one decimal.
+    expect(find.text('4.0 · 2 reviews'), findsOneWidget);
+    // The full comment is shown on the detail screen.
+    expect(tester.widget<Text>(find.text(long)).maxLines, isNull);
+    expect(find.text('You'), findsOneWidget);
+    expect(repository.places, hasLength(before));
+    final place = repository.places.firstWhere((p) => p.id == 'demo-p3');
+    expect(place.ratingCount, 2);
+    expect(place.ratingTotal, 8);
+
+    // Changing the review replaces it instead of adding another one.
+    await tester.tap(find.text('Edit your review'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Rate 4 of 5 stars').last);
+    await tester.tap(find.text('Save review'));
+    await tester.pumpAndSettle();
+    expect(find.text('4.5 · 2 reviews'), findsOneWidget);
+    expect(repository.reviews['demo-p3'], hasLength(2));
+
+    await tester.tap(find.text('Edit your review'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete my review'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your review was removed'), findsOneWidget);
+    expect(find.text('5 · 1 review'), findsOneWidget);
+    expect(find.text('Rate this place'), findsOneWidget);
+
+    // Back on the list the card shows the same average.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Oude Kerk'), findsOneWidget);
+  });
+
+  testWidgets('A review that cannot be saved shows an error', (tester) async {
+    largePhone(tester);
+    final repository = FakePlaceRepository.withSeed();
+    await pumpApp(
+      tester,
+      path: '/places',
+      placeRepository: repository,
+      preferencesService: delft(),
+    );
+    await tester.tap(find.text('Kantine Oost'));
+    await tester.pumpAndSettle();
+    repository.actionError = Exception('offline');
+    await tester.tap(find.text('Rate this place'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Rate 5 of 5 stars').last);
+    await tester.tap(find.text('Save review'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Could not save your review. Please try again.'),
+      findsOneWidget,
+    );
+    expect(find.text('Reviews (1)'), findsOneWidget);
+  });
+
+  testWidgets('Top rated sorts within the chosen category', (tester) async {
+    largePhone(tester);
+    final repository = FakePlaceRepository.withSeed();
+    // Dok Coffee: (5 + 1) / 2 = 3.0, below Café Kobus Kuch with 4.
+    await repository.saveReview(
+      'demo-p1',
+      const PlaceReview(uid: 'utku', rating: 1, authorName: 'Utku'),
+    );
+    await pumpApp(
+      tester,
+      path: '/places',
+      placeRepository: repository,
+      preferencesService: delft(),
+    );
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Café'));
+    await tester.pumpAndSettle();
+    double top(String name) => tester.getTopLeft(find.text(name)).dy;
+    // Newest first keeps the repository order.
+    expect(top('Dok Coffee'), lessThan(top('Café Kobus Kuch')));
+
+    await tester.tap(find.text('Top rated'));
+    await tester.pumpAndSettle();
+    expect(top('Café Kobus Kuch'), lessThan(top('Dok Coffee')));
+    expect(find.text('Oude Kerk'), findsNothing);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
+    await tester.pumpAndSettle();
+    // 5 > 4 > 4 (ties stay newest first) > 3 with 2 reviews > 3 with 1.
+    final provider = Provider.of<PlacesProvider>(
+      tester.element(find.text('Oude Kerk')),
+      listen: false,
+    );
+    expect(provider.visiblePlaces.map((p) => p.name), [
+      'Oude Kerk',
+      'Kantine Oost',
+      'Café Kobus Kuch',
+      'Dok Coffee',
+      'Kofi',
+    ]);
+  });
+
+  test(
+    'PlacesProvider only accepts whole-number ratings from 1 to 5',
+    () async {
+      final repository = FakePlaceRepository.withSeed();
+      final provider = PlacesProvider(repository, FakePreferencesService());
+      addTearDown(provider.dispose);
+      await provider.ready;
+      provider.bindUser('someone');
+      final place = repository.places.first;
+      await expectLater(
+        provider.saveReview(place, rating: 0, authorName: 'A'),
+        throwsArgumentError,
+      );
+      await expectLater(
+        provider.saveReview(place, rating: 6, authorName: 'A'),
+        throwsArgumentError,
+      );
+      await provider.saveReview(place, rating: 2, authorName: '  ');
+      final review = repository.reviews[place.id]!.first;
+      expect(review.uid, 'someone');
+      expect(review.authorName, 'Student');
+      expect(repository.places.first.ratingCount, 2);
+    },
+  );
 }
