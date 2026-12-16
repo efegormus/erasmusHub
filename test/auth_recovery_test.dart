@@ -31,6 +31,7 @@ void main() {
     final auth = FakeAuthRepository();
     addTearDown(auth.dispose);
     await pumpApp(tester, path: '/forgot-password', authRepository: auth);
+    expect(find.text('name.surname@university.edu'), findsOneWidget);
     await tester.tap(find.text('Send reset link'));
     await tester.pumpAndSettle();
     expect(find.text('This field is required.'), findsOneWidget);
@@ -45,13 +46,13 @@ void main() {
 
     await tester.enterText(
       find.byType(TextFormField),
-      'utku.batmaz@sabanciuniv.edu',
+      'name.surname@university.edu',
     );
     await tester.tap(find.text('Send reset link'));
     await tester.pumpAndSettle();
     // State 2: link sent, resend locked.
     expect(find.text('Check your email'), findsOneWidget);
-    expect(find.text('utku.batmaz@sabanciuniv.edu'), findsOneWidget);
+    expect(find.text('name.surname@university.edu'), findsOneWidget);
     expect(find.byType(TextFormField), findsNothing);
     expect(find.text('03:00'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));

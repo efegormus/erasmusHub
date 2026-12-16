@@ -62,7 +62,7 @@ void main() {
     await pumpApp(tester, path: '/forgot-password');
     await tester.enterText(
       find.byType(TextFormField),
-      'name.surname@sabanciuniv.edu',
+      'name.surname@university.edu',
     );
     await tester.ensureVisible(find.text('Send reset link'));
     await tester.tap(find.text('Send reset link'));

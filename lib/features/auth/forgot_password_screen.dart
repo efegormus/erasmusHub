@@ -128,7 +128,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         const SizedBox(height: AppSpacing.lg),
         AppTextField(
           label: 'University email',
-          hintText: 'name.surname@sabanciuniv.edu',
+          hintText: 'name.surname@university.edu',
           controller: _email,
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.done,
