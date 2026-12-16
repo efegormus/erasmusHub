@@ -122,16 +122,22 @@ class FirestorePostRepository implements PostRepository {
       });
 
   /// The rules only let a signed-in user create a report as themselves;
-  /// nobody can read reports from the app.
+  /// nobody can read reports from the app. The comment field is only
+  /// written when the user typed one.
   @override
   Future<void> reportPost({
     required String postId,
     required String reporterId,
     required String reason,
-  }) => _db.collection('reports').add({
-    'postId': postId,
-    'reporterId': reporterId,
-    'reason': reason,
-    'createdAt': FieldValue.serverTimestamp(),
-  });
+    String? comment,
+  }) {
+    final text = comment?.trim() ?? '';
+    return _db.collection('reports').add({
+      'postId': postId,
+      'reporterId': reporterId,
+      'reason': reason,
+      if (text.isNotEmpty) 'comment': text,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
 }

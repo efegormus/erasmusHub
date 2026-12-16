@@ -41,6 +41,7 @@ class _FakePostRepository implements PostRepository {
     required String postId,
     required String reporterId,
     required String reason,
+    String? comment,
   }) async {}
 }
 
