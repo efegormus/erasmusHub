@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -28,6 +30,8 @@ class VerifyEmailScreen extends StatefulWidget {
 }
 
 class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
+  late final Timer _pollTimer;
+  late final String? _initialUid;
   bool _busy = false;
   final _countdown = ResendCountdown(const Duration(minutes: 3));
   bool _notVerified = false;
@@ -37,19 +41,27 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
     super.initState();
     // The link was sent when the account was created.
     _countdown.start();
+    _initialUid = context.read<AuthRepository>().currentSession?.uid;
+    _pollTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+          ModalRoute.isCurrentOf(context) == true) {
+        _request(automatic: true);
+      }
+    });
   }
 
   @override
   void dispose() {
+    _pollTimer.cancel();
     _countdown.dispose();
     super.dispose();
   }
 
-  Future<void> _request({bool resend = false}) async {
+  Future<void> _request({bool resend = false, bool automatic = false}) async {
     if (_busy || (resend && _countdown.isRunning)) return;
     final auth = context.read<AuthRepository>();
     final uid = auth.currentSession?.uid;
-    if (uid == null) {
+    if (uid == null || uid != _initialUid) {
       context.go(AppRoutes.login);
       return;
     }
@@ -60,7 +72,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       } else {
         await auth.refreshSession();
       }
-      if (!mounted) return;
+      if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
       if (auth.currentSession?.uid != uid) {
         context.go(AppRoutes.login);
       } else if (resend) {
@@ -68,13 +80,14 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
         _countdown.start();
         showAppSnackBar(context, message: 'A new verification link was sent.');
       } else if (auth.currentSession!.emailVerified) {
+        _pollTimer.cancel();
         context.go(AppRoutes.home);
-      } else {
+      } else if (!automatic) {
         setState(() => _notVerified = true);
         _countdown.stop();
       }
     } catch (error) {
-      if (mounted) {
+      if (mounted && !automatic) {
         showAppSnackBar(
           context,
           message: authErrorMessage(error),
@@ -151,8 +164,8 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       Text(
-                        'Open the link in the email, then come back and tap '
-                        'the button below.',
+                        'Open the link in your email, then return here. '
+                        'We’ll check automatically.',
                         style: secondary,
                         textAlign: TextAlign.center,
                       ),
