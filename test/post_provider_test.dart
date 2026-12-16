@@ -37,6 +37,9 @@ class _FakePostRepository implements PostRepository {
       addedComment = (postId, comment);
 
   @override
+  Future<int> countComments(String postId) async => postId == 'p1' ? 3 : 0;
+
+  @override
   Future<void> reportPost({
     required String postId,
     required String reporterId,
@@ -109,6 +112,13 @@ void main() {
     );
     expect(repo.addedComment?.$1, 'p1');
     expect(repo.addedComment?.$2.text, 'Nice');
+    provider.dispose();
+  });
+
+  test('comment counts come from the repository', () async {
+    final provider = PostProvider(_FakePostRepository());
+    expect(await provider.countComments('p1'), 3);
+    expect(await provider.countComments('other'), 0);
     provider.dispose();
   });
 }
