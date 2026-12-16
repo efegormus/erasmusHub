@@ -409,14 +409,19 @@ void main() {
 
     expect(router.state.uri.path, '/');
     expect(
-      find.text('University of Graz is now in the list and can be searched.'),
+      find.text(
+        'Your university was sent for approval. Until it is approved, '
+        'only you can see it.',
+      ),
       findsOneWidget,
     );
     final saved = repository.universities.last;
     expect(saved.name, 'University of Graz');
     expect(saved.city, 'Graz');
     expect(saved.country, 'Austria');
-    // Home listens to the repository, so the new card appears by itself.
+    expect(saved.approved, isFalse);
+    expect(saved.createdBy, 'test-user');
+    // Home listens to the repository, so its creator sees the card at once.
     await tester.enterText(find.byType(TextField), 'university of g');
     await tester.pumpAndSettle();
     expect(find.text('University of Graz'), findsOneWidget);
@@ -472,6 +477,45 @@ void main() {
         matching: find.text('This university is already in the list.'),
       ),
       findsNothing,
+    );
+  });
+
+  testWidgets('Pending universities of others stay hidden on Home', (
+    tester,
+  ) async {
+    final repository = FakeUniversityRepository([
+      ..._universities,
+      const University(
+        id: 'university-of-graz',
+        name: 'University of Graz',
+        city: 'Graz',
+        country: 'Georgia',
+        approved: false,
+        createdBy: 'someone-else',
+      ),
+    ]);
+    final router = await openScreens(tester, '/', repository: repository);
+    await tester.enterText(find.byType(TextField), 'university of');
+    await tester.pumpAndSettle();
+    expect(find.text('University of Vienna'), findsOneWidget);
+    expect(find.text('University of Graz'), findsNothing);
+
+    // Its country must not appear in the filter either.
+    await tester.tap(find.text('Country'));
+    await tester.pumpAndSettle();
+    expect(find.text('Austria'), findsOneWidget);
+    expect(find.text('Georgia'), findsNothing);
+    await tester.tap(find.text('All countries'));
+    await tester.pumpAndSettle();
+
+    router.push('/add-university');
+    await tester.pumpAndSettle();
+    await fillAddForm(tester, 'University of Graz');
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('This university is already waiting for approval.'),
+      findsNWidgets(2),
     );
   });
 

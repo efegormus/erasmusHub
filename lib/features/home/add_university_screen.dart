@@ -17,7 +17,8 @@ import '../posts/widgets/form_widgets.dart';
 
 /// Add university (screen 15): name, country and city of a missing university.
 /// Reached from Home and from Sign-up step 2. Saves to Firestore through
-/// UniversityProvider; a name that already exists is shown on the field.
+/// UniversityProvider as not approved; an admin approves it in the Firebase
+/// console. A name that already exists is shown on the field.
 class AddUniversityScreen extends StatefulWidget {
   const AddUniversityScreen({super.key});
 
@@ -37,6 +38,7 @@ class _AddUniversityScreenState extends State<AddUniversityScreen> {
   /// Normalized name Firestore reported as taken, shown as a field error
   /// until the user changes the name.
   String? _takenName;
+  String _takenMessage = '';
 
   /// After the first submit, errors update while the user edits.
   AutovalidateMode _autovalidate = AutovalidateMode.disabled;
@@ -53,7 +55,7 @@ class _AddUniversityScreenState extends State<AddUniversityScreen> {
         Validators.required(value) ?? Validators.minLength(2)(value?.trim());
     if (error != null) return error;
     return University.normalizeName(value!) == _takenName
-        ? 'This university is already in the list.'
+        ? _takenMessage
         : null;
   }
 
@@ -80,27 +82,26 @@ class _AddUniversityScreenState extends State<AddUniversityScreen> {
       showAppSnackBar(
         context,
         message:
-            '${name.trim().replaceAll(RegExp(r'\s+'), ' ')} is now in the list '
-            'and can be searched.',
+            'Your university was sent for approval. Until it is approved, '
+            'only you can see it.',
       );
       if (context.canPop()) {
         context.pop(id);
       } else {
         context.go(AppRoutes.home);
       }
-    } on DuplicateUniversityException {
+    } on DuplicateUniversityException catch (duplicate) {
       if (!mounted) return;
       setState(() {
         _saving = false;
         _takenName = University.normalizeName(name);
+        _takenMessage = duplicate.pending
+            ? 'This university is already waiting for approval.'
+            : 'This university is already in the list.';
         _autovalidate = AutovalidateMode.onUserInteraction;
       });
       _formKey.currentState!.validate();
-      showAppSnackBar(
-        context,
-        message: 'This university is already in the list.',
-        isError: true,
-      );
+      showAppSnackBar(context, message: _takenMessage, isError: true);
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -141,8 +142,8 @@ class _AddUniversityScreenState extends State<AddUniversityScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Cannot find your university? Add it so others can '
-                    'find it too.',
+                    'Cannot find your university? Add it here. Others can '
+                    'find it after it is approved.',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
