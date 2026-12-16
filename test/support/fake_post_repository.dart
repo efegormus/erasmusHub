@@ -135,6 +135,15 @@ class FakePostRepository implements PostRepository {
     _changes.add(null);
   }
 
+  /// Counts the comments the fake keeps on the post; [watchError] makes it
+  /// fail like a read that cannot reach the server.
+  @override
+  Future<int> countComments(String postId) async {
+    final error = watchError;
+    if (error != null) throw error;
+    return _find(postId)?.comments.length ?? 0;
+  }
+
   @override
   Future<void> reportPost({
     required String postId,

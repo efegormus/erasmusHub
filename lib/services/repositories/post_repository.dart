@@ -3,6 +3,11 @@ import '../../models/post.dart';
 
 abstract interface class PostRepository {
   Stream<List<Post>> watchPosts({String? universityId, String? authorId});
+
+  /// How many comments [postId] has. Lists use this because their posts are
+  /// loaded without the comments subcollection.
+  Future<int> countComments(String postId);
+
   Stream<Post?> watchPost(String id);
   Future<String> createPost(Post post);
 

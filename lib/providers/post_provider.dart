@@ -85,6 +85,10 @@ class PostProvider extends ChangeNotifier {
   Future<void> addComment(String postId, Comment comment) =>
       _repository.addComment(postId, comment);
 
+  /// How many comments [postId] has, for the post cards in lists.
+  Future<int> countComments(String postId) =>
+      _repository.countComments(postId);
+
   Future<void> reportPost({
     required String postId,
     required String reporterId,
