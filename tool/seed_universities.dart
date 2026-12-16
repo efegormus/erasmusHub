@@ -7,6 +7,9 @@
 //   flutter run -t tool/seed_universities.dart
 //
 // Running it again is safe: documents that already exist are skipped.
+//
+// The security rules let clients create only unapproved universities, so set
+// approved to true in the Firebase console for every document added here.
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:erasmus_hub/firebase_options.dart';
 import 'package:erasmus_hub/models/university.dart';
@@ -146,7 +149,8 @@ class _SeedScreenState extends State<_SeedScreen> {
         options: DefaultFirebaseOptions.currentPlatform,
       );
       final auth = FirebaseAuth.instanceFor(app: app);
-      if (auth.currentUser == null) {
+      final uid = auth.currentUser?.uid;
+      if (uid == null) {
         _write('Not signed in. Sign in to ErasmusHub on this device first.');
         return;
       }
@@ -156,7 +160,11 @@ class _SeedScreenState extends State<_SeedScreen> {
         final ref = db.collection('universities').doc(university.id);
         final created = await db.runTransaction<bool>((tx) async {
           if ((await tx.get(ref)).exists) return false;
-          tx.set(ref, university.toMap());
+          tx.set(ref, {
+            ...university.toMap(),
+            'approved': false,
+            'createdBy': uid,
+          });
           return true;
         });
         if (created) added++;
