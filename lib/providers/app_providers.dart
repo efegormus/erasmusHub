@@ -107,10 +107,20 @@ class AppProviders extends StatelessWidget {
       ),
       StreamProvider<List<University>?>(
         initialData: null,
-        create: (context) => _whileSignedIn(
-          context.read<SessionProvider>(),
-          context.read<UniversityRepository>().watchUniversities,
-        ),
+        create: (context) {
+          final session = context.read<SessionProvider>();
+          final repository = context.read<UniversityRepository>();
+          return _whileSignedIn(
+            session,
+            // Same rule as UniversityProvider: unapproved universities are
+            // shown only to the student who added them.
+            () => repository.watchUniversities().map(
+              (universities) => universities
+                  .where((u) => u.isVisibleTo(session.session?.uid))
+                  .toList(),
+            ),
+          );
+        },
         catchError: (_, _) => const [],
       ),
       StreamProvider<AsyncSnapshot<List<Post>>>(
