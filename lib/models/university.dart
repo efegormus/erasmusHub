@@ -6,6 +6,8 @@ class University {
     required this.city,
     required this.country,
     this.imageUrl,
+    this.approved = true,
+    this.createdBy,
   });
 
   final String id;
@@ -16,6 +18,17 @@ class University {
   /// Banner/thumbnail photo loaded with Image.network. Null shows a fallback.
   final String? imageUrl;
 
+  /// False until an admin sets it to true in the Firebase console. Documents
+  /// seeded before this field existed count as approved.
+  final bool approved;
+
+  /// UID of the student who added it; null for seeded universities.
+  final String? createdBy;
+
+  /// Universities waiting for approval are shown only to their creator.
+  bool isVisibleTo(String? uid) =>
+      approved || (uid != null && createdBy == uid);
+
   /// Reads a universities/{id} document. Missing or wrongly typed fields fall
   /// back to empty values instead of throwing.
   factory University.fromMap(Map<String, dynamic> map, String id) {
@@ -25,12 +38,15 @@ class University {
     }
 
     final imageUrl = text('imageUrl');
+    final createdBy = text('createdBy');
     return University(
       id: id,
       name: text('name'),
       city: text('city'),
       country: text('country'),
       imageUrl: imageUrl.isEmpty ? null : imageUrl,
+      approved: !map.containsKey('approved') || map['approved'] == true,
+      createdBy: createdBy.isEmpty ? null : createdBy,
     );
   }
 
@@ -41,6 +57,8 @@ class University {
     'city': city,
     'country': country,
     if (imageUrl != null) 'imageUrl': imageUrl,
+    'approved': approved,
+    if (createdBy != null) 'createdBy': createdBy,
   };
 
   /// Lower case, trimmed, single spaces: "  TU   Delft " -> "tu delft".
