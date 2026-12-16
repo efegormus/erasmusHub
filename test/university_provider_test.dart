@@ -88,7 +88,8 @@ void main() {
   });
 
   test('addUniversity updates the list and rejects duplicate names', () async {
-    final provider = UniversityProvider(FakeUniversityRepository(_seed));
+    final repo = FakeUniversityRepository(_seed);
+    final provider = UniversityProvider(repo)..bindUser('a');
     final id = await provider.addUniversity(
       name: ' KU Leuven ',
       city: 'Leuven',
@@ -97,6 +98,8 @@ void main() {
     await pumpEventQueue();
     expect(id, 'ku-leuven');
     expect(provider.universities.map((u) => u.name), contains('KU Leuven'));
+    expect(repo.universities.last.approved, isFalse);
+    expect(repo.universities.last.createdBy, 'a');
 
     expect(
       provider.addUniversity(
@@ -115,6 +118,78 @@ void main() {
       ),
       throwsA(isA<DuplicateUniversityException>()),
     );
+    provider.dispose();
+  });
+
+  test(
+    'a pending university is hidden from everyone but its creator',
+    () async {
+      final repo = FakeUniversityRepository(_seed);
+      final creator = UniversityProvider(repo)..bindUser('a');
+      final other = UniversityProvider(repo)..bindUser('b');
+      await creator.addUniversity(
+        name: 'KU Leuven',
+        city: 'Leuven',
+        country: 'Belgium',
+      );
+      await pumpEventQueue();
+
+      Iterable<String> ids(List<University> list) => list.map((u) => u.id);
+      expect(ids(creator.universities), contains('ku-leuven'));
+      expect(ids(await creator.loadAll()), contains('ku-leuven'));
+      // The approved universities stay visible to both.
+      expect(ids(other.universities), ['lund', 'tu-delft', 'uppsala']);
+      expect(ids(await other.loadAll()), ['lund', 'tu-delft', 'uppsala']);
+
+      // Someone else adding the same name learns why it is not in their list.
+      await expectLater(
+        other.addUniversity(name: 'KU Leuven', city: 'x', country: 'Belgium'),
+        throwsA(
+          isA<DuplicateUniversityException>().having(
+            (e) => e.pending,
+            'pending',
+            isTrue,
+          ),
+        ),
+      );
+      creator.dispose();
+      other.dispose();
+    },
+  );
+
+  test(
+    'switching accounts drops the old pending universities at once',
+    () async {
+      final repo = FakeUniversityRepository(const [
+        University(
+          id: 'graz',
+          name: 'University of Graz',
+          city: 'Graz',
+          country: 'Austria',
+          approved: false,
+          createdBy: 'a',
+        ),
+      ]);
+      final provider = UniversityProvider(repo)..bindUser('a');
+      await pumpEventQueue();
+      expect(provider.universities, hasLength(1));
+
+      provider.bindUser('b');
+      expect(provider.universities, isEmpty);
+      await pumpEventQueue();
+      expect(provider.universities, isEmpty);
+      provider.dispose();
+    },
+  );
+
+  test('addUniversity needs a signed-in user', () async {
+    final repo = FakeUniversityRepository(_seed);
+    final provider = UniversityProvider(repo)..bindUser(null);
+    await expectLater(
+      provider.addUniversity(name: 'KU Leuven', city: 'x', country: 'Belgium'),
+      throwsStateError,
+    );
+    expect(repo.universities, hasLength(_seed.length));
     provider.dispose();
   });
 

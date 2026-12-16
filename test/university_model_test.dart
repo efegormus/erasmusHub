@@ -39,6 +39,44 @@ void main() {
     expect(university.toMap().containsKey('imageUrl'), isFalse);
   });
 
+  test('approved and createdBy round trip', () {
+    const pending = University(
+      id: 'graz',
+      name: 'University of Graz',
+      city: 'Graz',
+      country: 'Austria',
+      approved: false,
+      createdBy: 'u1',
+    );
+    final map = pending.toMap();
+    expect(map['approved'], isFalse);
+    expect(map['createdBy'], 'u1');
+    final back = University.fromMap(map, 'graz');
+    expect(back.approved, isFalse);
+    expect(back.createdBy, 'u1');
+  });
+
+  test('a document without approved (old seed) counts as approved', () {
+    final old = University.fromMap({'name': 'Lund University'}, 'lund');
+    expect(old.approved, isTrue);
+    expect(old.createdBy, isNull);
+    expect(old.isVisibleTo('anyone'), isTrue);
+  });
+
+  test('a pending university is visible only to its creator', () {
+    final pending = University.fromMap({
+      'name': 'University of Graz',
+      'approved': false,
+      'createdBy': 'u1',
+    }, 'graz');
+    expect(pending.isVisibleTo('u1'), isTrue);
+    expect(pending.isVisibleTo('u2'), isFalse);
+    expect(pending.isVisibleTo(null), isFalse);
+    // Without a creator nobody matches, not even a signed-out user.
+    final orphan = University.fromMap({'approved': false}, 'x');
+    expect(orphan.isVisibleTo(null), isFalse);
+  });
+
   test('normalizeName ignores case and extra spaces', () {
     expect(University.normalizeName('  TU   Delft '), 'tu delft');
   });

@@ -49,7 +49,10 @@ class FirestoreUniversityRepository implements UniversityRepository {
   }
 
   @override
-  Future<String> createUniversity(University university) async {
+  Future<String> createUniversity(
+    University university, {
+    required String createdBy,
+  }) async {
     // Seeded documents keep short IDs (e.g. "vienna"), so first look the name
     // up by name_lower. New documents get an ID derived from the name, so two
     // users adding the same name at the same moment hit the same document: the
@@ -63,18 +66,30 @@ class FirestoreUniversityRepository implements UniversityRepository {
         .limit(1)
         .get();
     if (existingName.docs.isNotEmpty) {
-      throw DuplicateUniversityException(university.name);
+      throw _duplicate(existingName.docs.first);
     }
     final id = slugFor(university.name);
     final ref = _universities.doc(id);
     await _db.runTransaction((tx) async {
       final existing = await tx.get(ref);
-      if (existing.exists) {
-        throw DuplicateUniversityException(university.name);
-      }
-      tx.set(ref, university.toMap());
+      if (existing.exists) throw _duplicate(existing);
+      tx.set(ref, {
+        ...university.toMap(),
+        'approved': false,
+        'createdBy': createdBy,
+      });
     });
     return id;
+  }
+
+  static DuplicateUniversityException _duplicate(
+    DocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
+    final existing = University.fromMap(doc.data()!, doc.id);
+    return DuplicateUniversityException(
+      existing.name,
+      pending: !existing.approved,
+    );
   }
 
   /// "TU Delft" -> "tu-delft". Same normalization as name_lower.
