@@ -10,11 +10,10 @@ Configured project: `erasmushub-group25-2026` (ErasmusHub).
 - Email/password Authentication is enabled (password required).
 - Default Cloud Firestore database: Standard / Native, `europe-west3`
   (Frankfurt), free tier enabled. No billing account was linked.
-- `firestore.rules` allows authenticated users to read/write only their own
-  `users/{uid}` document and `users/{uid}/experiences/{id}` documents.
-  Universities, posts, comments and reports have their own policies documented
-  in `firestore-rules.md`. Anonymous access remains denied. Email verification is
-  not required, so sign-up can save a profile.
+- The [repository rules](firestore-rules.md) allow signed-in accounts to read
+  and list complete profiles, including email. Only the owner may write the
+  profile or access its experiences. Sign-up can save a profile before email
+  verification. Anonymous database access is denied.
 - `AppBootstrap` initializes Firebase before the provider tree is built.
 
 ## Reproduce client configuration
@@ -39,7 +38,21 @@ Configured project: `erasmushub-group25-2026` (ErasmusHub).
 6. Run `flutter analyze`, `flutter test`, and `flutter build apk --debug`.
    iOS runtime validation requires full Xcode.
 
-To deploy the checked-in rules:
+## Firestore release checks
+
+Merging a PR does not publish rules. Onur handles the release. Compare the
+active version in [Firestore Rules](https://console.firebase.google.com/project/erasmushub-group25-2026/firestore/databases/-default-/security/rules)
+with [firestore.rules](../firestore.rules) before and after publishing.
+
+1. Run the [emulator suite](firestore-rules.md#validation-and-deployment).
+2. Coordinate the university client release. The previous rules reject new
+   approval fields and the new rules require them. New submissions must set
+   `approved` to false and `createdBy` to the signed-in UID. Hide pending
+   entries in the app and keep legacy entries without an approval field visible.
+3. Publish from the reviewed revision using the command below. Confirm the
+   active version includes profile reads for signed-in users, approval checks,
+   review ownership, immutable post fields and report comment validation.
+
 
 ```sh
 firebase deploy --only firestore:rules --project erasmushub-group25-2026

@@ -19,10 +19,17 @@ preserving the team's Firestore-backed profile and university flows.
 
 ## Screenshots
 
-The existing screenshots below are in `docs/screenshots/` and were captured by
+The Home screenshots below are in `docs/screenshots/` and were captured by
 Mehmet for the university feature. They demonstrate my shared state widgets in
 his Home screen; they are references, not screenshots I captured or a claim that
-I implemented Home. No separate Efe captures have been added yet.
+I implemented Home.
+
+I captured the [Firebase Console screenshots](firebase-console.md) for
+Authentication, Firestore collections and the rules active at capture time.
+I also connected password recovery and verification to Firebase Auth, moved
+sample data into test fixtures and added the post-based Matches directory.
+The [updated Firestore policies](firestore-rules.md) cover university approvals,
+signed-in profile reads, place reviews, post editing and report comments.
 
 | State | Existing screenshot | What it demonstrates |
 | --- | --- | --- |
