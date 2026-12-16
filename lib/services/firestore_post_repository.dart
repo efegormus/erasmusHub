@@ -121,6 +121,14 @@ class FirestorePostRepository implements PostRepository {
         'createdAt': FieldValue.serverTimestamp(),
       });
 
+  /// Counts posts/{postId}/comments on the server without downloading the
+  /// comments themselves.
+  @override
+  Future<int> countComments(String postId) async {
+    final snapshot = await _comments(postId).count().get();
+    return snapshot.count ?? 0;
+  }
+
   /// The rules only let a signed-in user create a report as themselves;
   /// nobody can read reports from the app.
   @override
