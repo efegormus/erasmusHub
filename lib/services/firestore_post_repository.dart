@@ -101,6 +101,22 @@ class FirestorePostRepository implements PostRepository {
     return doc.id;
   }
 
+  /// Updates only the fields the author may edit. authorId, universityId and
+  /// createdAt are left out, so the rules can check they did not change.
+  @override
+  Future<void> updatePost(Post post) => _posts.doc(post.id).update({
+    'title': post.title,
+    'term': post.term,
+    'program': post.program.name,
+    'major': post.major,
+    'courses': post.courses,
+    'ratings': <String, num>{
+      for (final entry in post.ratings.entries) entry.key.name: entry.value,
+    },
+    'tip': post.tip,
+    'showInMatches': post.showInMatches,
+  });
+
   /// Deletes the post together with its comments in one batch.
   @override
   Future<void> deletePost(String id) async {

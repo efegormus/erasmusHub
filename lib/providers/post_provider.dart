@@ -77,6 +77,9 @@ class PostProvider extends ChangeNotifier {
   /// Saves a new post and returns the id Firestore gave it.
   Future<String> createPost(Post post) => _repository.createPost(post);
 
+  /// Saves the author's changes to an existing post.
+  Future<void> updatePost(Post post) => _repository.updatePost(post);
+
   Future<void> deletePost(String id) => _repository.deletePost(id);
 
   Future<void> addComment(String postId, Comment comment) =>

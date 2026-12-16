@@ -128,6 +128,15 @@ GoRouter createAppRouter({
         universityId: state.uri.queryParameters['universityId'],
       ),
     ),
+    // The New post form in edit mode; only the author gets the form.
+    GoRoute(
+      path: '/posts/:id/edit',
+      name: 'editPost',
+      builder: (context, state) => NewPostScreen(
+        key: ValueKey('edit-${state.pathParameters['id']}'),
+        editPostId: state.pathParameters['id'],
+      ),
+    ),
     GoRoute(
       path: '/posts/:id',
       name: 'postDetail',

@@ -18,6 +18,7 @@ abstract final class AppRoutes {
       '/universities/${Uri.encodeComponent(id)}';
   static String student(String id) => '/students/${Uri.encodeComponent(id)}';
   static String post(String id) => '/posts/${Uri.encodeComponent(id)}';
+  static String editPost(String id) => '/posts/${Uri.encodeComponent(id)}/edit';
   static String newPost(String universityId) => Uri(
     path: '/posts/new',
     queryParameters: {'universityId': universityId},

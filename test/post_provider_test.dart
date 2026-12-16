@@ -11,6 +11,7 @@ class _FakePostRepository implements PostRepository {
   final controller = StreamController<List<Post>>.broadcast();
   String? watchedAuthorId;
   Post? created;
+  Post? updated;
   String? deletedId;
   (String, Comment)? addedComment;
 
@@ -28,6 +29,9 @@ class _FakePostRepository implements PostRepository {
     created = post;
     return 'new-id';
   }
+
+  @override
+  Future<void> updatePost(Post post) async => updated = post;
 
   @override
   Future<void> deletePost(String id) async => deletedId = id;
@@ -101,6 +105,8 @@ void main() {
     final provider = PostProvider(repo);
     expect(await provider.createPost(_post('draft')), 'new-id');
     expect(repo.created?.title, 'A post');
+    await provider.updatePost(_post('p1'));
+    expect(repo.updated?.id, 'p1');
     await provider.deletePost('p1');
     expect(repo.deletedId, 'p1');
     await provider.addComment(
