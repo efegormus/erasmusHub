@@ -132,7 +132,7 @@ firebase emulators:exec --only auth,firestore --project demo-erasmushub-rules 'p
 
 ## Data and access
 
-Firebase Auth handles sign-in and registration. Firestore stores private profiles
+Firebase Auth handles sign-in and registration. Firestore stores profiles
 and exchange experiences, universities, posts, comments, reports and places. The
 [router guard](docs/router-auth.md) checks session state. Firestore rules enforce
 ownership independently. Reports are write-only for clients. Theme preferences
@@ -159,7 +159,9 @@ screen tests.
 Step 3 integrates Firebase services and provider-backed screens. The feature
 list above describes the project scope. Places are stored in Firestore; run
 `flutter run -t tool/seed_places.dart` once while signed in to add demo places.
-Profile documents remain private.
+Signed-in users can read and list full profiles, including email and contact
+fields, even when the UI hides email. Only the owner can change a profile or
+access its exchange experiences. See [Firestore permissions](docs/firestore-rules.md).
 
 ## 📚 Course Information
 
