@@ -15,7 +15,13 @@ class FakePostRepository implements PostRepository {
     : posts = List.of(initial);
 
   final List<Post> posts;
-  final List<({String postId, String reporterId, String reason})> reports = [];
+
+  /// The comment is kept exactly as it was passed, so tests can check that
+  /// an empty one is not sent.
+  final List<
+    ({String postId, String reporterId, String reason, String? comment})
+  >
+  reports = [];
   Object? watchError;
   Object? actionError;
   final _changes = StreamController<void>.broadcast(sync: true);
@@ -134,9 +140,15 @@ class FakePostRepository implements PostRepository {
     required String postId,
     required String reporterId,
     required String reason,
+    String? comment,
   }) async {
     _check();
-    reports.add((postId: postId, reporterId: reporterId, reason: reason));
+    reports.add((
+      postId: postId,
+      reporterId: reporterId,
+      reason: reason,
+      comment: comment,
+    ));
   }
 }
 

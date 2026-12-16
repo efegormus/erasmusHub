@@ -101,8 +101,8 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   }
 
   Future<void> _report() async {
-    final reason = await showReportDialog(context);
-    if (reason == null || !mounted) return;
+    final report = await showReportDialog(context);
+    if (report == null || !mounted) return;
     final session = context.read<SessionProvider>().session;
     if (session == null) {
       showAppSnackBar(
@@ -116,7 +116,8 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       await context.read<PostProvider>().reportPost(
         postId: widget.postId,
         reporterId: session.uid,
-        reason: reason,
+        reason: report.reason,
+        comment: report.comment.isEmpty ? null : report.comment,
       );
     } catch (_) {
       if (mounted) {

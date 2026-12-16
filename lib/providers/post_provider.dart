@@ -89,10 +89,12 @@ class PostProvider extends ChangeNotifier {
     required String postId,
     required String reporterId,
     required String reason,
+    String? comment,
   }) => _repository.reportPost(
     postId: postId,
     reporterId: reporterId,
     reason: reason,
+    comment: comment,
   );
 
   void _notify() {

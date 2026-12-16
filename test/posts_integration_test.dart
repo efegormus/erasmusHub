@@ -135,6 +135,7 @@ void main() {
         postId: 'post1',
         reporterId: 'test-user',
         reason: 'Spam',
+        comment: null,
       ));
       expect(tester.takeException(), isNull);
     },
