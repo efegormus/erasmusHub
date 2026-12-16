@@ -127,6 +127,64 @@ void main() {
     expect(router.state.uri.path, '/');
   });
 
+  testWidgets('Auto verification retries quietly and stops after Home', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository(
+      initialSession: const AuthSession(
+        uid: 'student',
+        email: 'student@university.edu',
+        emailVerified: false,
+      ),
+      actionError: StateError('offline'),
+    );
+    addTearDown(auth.dispose);
+    final router = await pumpApp(
+      tester,
+      path: '/verify-email',
+      authRepository: auth,
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump(const Duration(seconds: 4));
+    expect(auth.calls, isEmpty);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(seconds: 4));
+    expect(auth.calls, ['refreshSession']);
+    expect(find.byType(SnackBar), findsNothing);
+    auth.actionError = null;
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Your email is not verified'), findsNothing);
+    expect(find.textContaining('You can request a new link'), findsOneWidget);
+    auth.currentSession = const AuthSession(
+      uid: 'student',
+      email: 'student@university.edu',
+      emailVerified: true,
+    );
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/');
+    await tester.pump(const Duration(seconds: 8));
+    expect(auth.calls.where((call) => call == 'refreshSession'), hasLength(3));
+  });
+
+  testWidgets('Leaving verification cancels polling', (tester) async {
+    final auth = FakeAuthRepository(
+      initialSession: const AuthSession(
+        uid: 'student',
+        email: 'student@university.edu',
+        emailVerified: false,
+      ),
+    );
+    addTearDown(auth.dispose);
+    await pumpApp(tester, path: '/verify-email', authRepository: auth);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.tap(find.text('Change email'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 8));
+    expect(auth.calls, isNot(contains('refreshSession')));
+  });
+
   testWidgets('Verify email: Change email goes back to sign up', (
     tester,
   ) async {
