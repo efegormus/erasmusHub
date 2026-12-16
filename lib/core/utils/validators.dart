@@ -5,6 +5,26 @@ abstract final class Validators {
         : null;
   }
 
+  /// Department names (major, minor) are written with English letters only, so
+  /// the same department is always spelled the same way in Matches.
+  static final _englishText = RegExp(r"^[A-Za-z0-9 .,&'()/+-]+$");
+
+  static const _englishOnly =
+      'Use English letters only (no ç, ğ, ı, ö, ş, ü).';
+
+  /// Required department name in English letters.
+  static String? department(String? value) {
+    final requiredError = required(value);
+    if (requiredError != null) return requiredError;
+    return _englishText.hasMatch(value!.trim()) ? null : _englishOnly;
+  }
+
+  /// Optional department name (minor): empty is fine, otherwise English only.
+  static String? optionalDepartment(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    return _englishText.hasMatch(value.trim()) ? null : _englishOnly;
+  }
+
   /// Suitable for TextFormField.validator; spaces count toward password length.
   static String? Function(String?) minLength(int minimum) {
     if (minimum < 0) {

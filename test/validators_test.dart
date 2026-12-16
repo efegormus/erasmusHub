@@ -49,4 +49,27 @@ void main() {
       }
     },
   );
+
+  test('Department accepts English letters and rejects Turkish letters', () {
+    for (final value in [
+      'Computer Science',
+      'industrial engineering',
+      'Electrical & Electronics Eng.',
+      'Math (Applied)',
+    ]) {
+      expect(Validators.department(value), isNull, reason: value);
+    }
+    for (final value in ['İşletme', 'Bilgisayar Mühendisliği', 'Çevre', 'ığ']) {
+      expect(Validators.department(value), isNotNull, reason: value);
+    }
+    expect(Validators.department('  '), isNotNull);
+    expect(Validators.department(null), isNotNull);
+  });
+
+  test('Optional department allows empty but not Turkish letters', () {
+    expect(Validators.optionalDepartment(null), isNull);
+    expect(Validators.optionalDepartment('  '), isNull);
+    expect(Validators.optionalDepartment('Economics'), isNull);
+    expect(Validators.optionalDepartment('Ekonomi Şirket'), isNotNull);
+  });
 }
