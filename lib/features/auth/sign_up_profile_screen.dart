@@ -190,7 +190,7 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
                         labelText: 'Major',
                         hintText: 'e.g. Computer Science',
                       ),
-                      validator: Validators.required,
+                      validator: Validators.department,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     TextFormField(
@@ -200,6 +200,7 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
                         labelText: 'Double major / minor (optional)',
                         hintText: 'e.g. Economics',
                       ),
+                      validator: Validators.optionalDepartment,
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     Text('Status', style: AppTextStyles.label),

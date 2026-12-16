@@ -237,7 +237,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     TextFormField(
                       controller: _major,
                       decoration: const InputDecoration(labelText: 'Major'),
-                      validator: Validators.required,
+                      validator: Validators.department,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     TextFormField(
@@ -245,6 +245,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       decoration: const InputDecoration(
                         labelText: 'Double major / minor (optional)',
                       ),
+                      validator: Validators.optionalDepartment,
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     Text('Status', style: AppTextStyles.label),

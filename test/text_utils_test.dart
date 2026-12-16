@@ -42,6 +42,21 @@ void main() {
       expect(normalizeDepartment('cs and ee'), 'Cs And Ee');
     });
 
+    test('uses a plain I for a leading i', () {
+      expect(
+        normalizeDepartment('industrial engineering'),
+        'Industrial Engineering',
+      );
+      expect(normalizeDepartment('information systems'), 'Information Systems');
+    });
+
+    test('writes Turkish letters as English ones', () {
+      expect(normalizeDepartment('İŞLETME'), 'Isletme');
+      expect(normalizeDepartment('işletme'), 'Isletme');
+      expect(normalizeDepartment('Endüstri Mühendisliği'), 'Endustri Muhendisligi');
+      expect(normalizeDepartment('ÖĞRETMENLİK'), 'Ogretmenlik');
+    });
+
     test('keeps an empty text empty', () {
       expect(normalizeDepartment(''), '');
     });
