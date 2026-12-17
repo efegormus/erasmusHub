@@ -1,15 +1,14 @@
 # Authentication routing
 
-## Efe's contribution
+## Overview
 
-I connected `createAppRouter` in `lib/core/router/app_router.dart` to
-`SessionProvider` and made `ErasmusHubApp` own the router lifecycle. Protected
+`createAppRouter` in `lib/core/router/app_router.dart` is connected to
+`SessionProvider`, and `ErasmusHubApp` owns the router lifecycle. Protected
 deep links wait for session restoration, and signed-out users are redirected to
-login, including after logout or navigation through an old URL. I updated
-`test/support/pump_app.dart` to exercise the real guard with fake repositories
-and added `test/router_auth_guard_test.dart` for protected routes, restoration,
-logout and back-navigation checks. See [my Step 3 note](step3-efe.md) for the
-rest of my contribution and screenshot references.
+login, including after logout or navigation through an old URL. The test helper
+`test/support/pump_app.dart` exercises the real guard with fake repositories,
+and `test/router_auth_guard_test.dart` covers protected routes, restoration,
+logout and back-navigation.
 
 The app owns a GoRouter bound to SessionProvider. Auth stream changes refresh its
 redirect logic, so logout or a session error blocks protected deep links and
