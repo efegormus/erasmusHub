@@ -1,5 +1,6 @@
 import '../../models/university.dart';
 import '../../models/user_profile.dart';
+import 'text_utils.dart';
 
 /// Shown when the user may not write a post about a university.
 const String kPostNotAllowedMessage =
@@ -14,8 +15,10 @@ const Set<ExchangeStatus> kPostableStatuses = {
 };
 
 /// Profiles and experiences store the university name, so names are
-/// compared after trimming and lower casing.
-String normalizeUniversityName(String name) => name.trim().toLowerCase();
+/// compared after trimming, lower casing and replacing Turkish letters, so
+/// "Sabancı University" and "Sabanci University" are the same university.
+String normalizeUniversityName(String name) =>
+    asciiOnly(name).trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
 /// True when [profile] may write a post about [universityName]: it is the
 /// user's home university or the host university of one of their exchange

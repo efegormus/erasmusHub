@@ -4,14 +4,14 @@
 | --- | --- | --- | --- | --- |
 | `users/{uid}` | Signed in, including list | Owner | Owner | Owner |
 | `users/{uid}/experiences/{id}` | Owner | Owner | Owner | Owner |
-| `universities/{id}` | Signed in | Signed in, pending approval | Denied | Denied |
+| `universities/{id}` | Everyone (the sign-up home university list loads before the account exists) | Signed in, pending approval | Denied | Denied |
 | `posts/{postId}` | Signed in | Own author ID | Author, known fields only | Author |
 | `posts/{postId}/comments/{id}` | Signed in | Own author ID, existing post | Denied | Post owner with parent deletion |
 | `reports/{id}` | Denied | Own reporter ID | Denied | Denied |
 | `places/{placeId}` | Signed in | Own owner ID, with the creator's review in the same batch | Owner (details only); anyone for `ratingCount`/`ratingTotal` together with their own review | Owner |
 | `places/{placeId}/reviews/{uid}` | Signed in | Own UID and author ID, place numbers move by this rating | Reviewer, place numbers move by the change | Reviewer (place numbers move back) or place owner with parent deletion |
 
-Anonymous access and unspecified paths are denied. Signed-in users can read
+Anonymous access is denied except for reading `universities`; unspecified paths are denied. Signed-in users can read
 **all profile fields including email and contact details**, even if Matches hides
 the email address. Sign-up can still write the user's own profile before verification.
 

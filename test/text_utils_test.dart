@@ -61,4 +61,13 @@ void main() {
       expect(normalizeDepartment(''), '');
     });
   });
+
+  group('asciiOnly', () {
+    test('replaces Turkish letters with English ones', () {
+      expect(asciiOnly('Sabancı University'), 'Sabanci University');
+      expect(asciiOnly('Boğaziçi Üniversitesi'), 'Bogazici Universitesi');
+      expect(asciiOnly('İŞLETME'), 'ISLETME');
+      expect(asciiOnly('TU Delft'), 'TU Delft');
+    });
+  });
 }
