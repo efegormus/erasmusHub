@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -32,7 +30,6 @@ class VerifyEmailScreen extends StatefulWidget {
 }
 
 class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
-  late final Timer _pollTimer;
   late final String? _initialUid;
   bool _busy = false;
   final _countdown = ResendCountdown(const Duration(minutes: 3));
@@ -45,17 +42,10 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
     _sendFailed = widget.sendFailed;
     if (!_sendFailed) _countdown.start();
     _initialUid = context.read<AuthRepository>().currentSession?.uid;
-    _pollTimer = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
-          ModalRoute.isCurrentOf(context) == true) {
-        _request(automatic: true);
-      }
-    });
   }
 
   @override
   void dispose() {
-    _pollTimer.cancel();
     _countdown.dispose();
     super.dispose();
   }
@@ -85,7 +75,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
     }
   }
 
-  Future<void> _request({bool resend = false, bool automatic = false}) async {
+  Future<void> _request({bool resend = false}) async {
     if (_busy || (resend && _countdown.isRunning)) return;
     final auth = context.read<AuthRepository>();
     final uid = auth.currentSession?.uid;
@@ -111,14 +101,13 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
         _countdown.start();
         showAppSnackBar(context, message: 'A new verification link was sent.');
       } else if (auth.currentSession!.emailVerified) {
-        _pollTimer.cancel();
         context.go(AppRoutes.home);
-      } else if (!automatic) {
+      } else {
         setState(() => _notVerified = true);
         _countdown.stop();
       }
     } catch (error) {
-      if (mounted && !automatic) {
+      if (mounted) {
         showAppSnackBar(
           context,
           message: authErrorMessage(error),
@@ -201,8 +190,8 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       Text(
-                        'Open the link in your email, then return here. '
-                        'We’ll check automatically.',
+                        'Open the link in your email, then come back here and '
+                        'tap “I verified my email”.',
                         style: secondary,
                         textAlign: TextAlign.center,
                       ),

@@ -128,16 +128,13 @@ void main() {
     expect(router.state.uri.path, '/');
   });
 
-  testWidgets('Auto verification retries quietly and stops after Home', (
-    tester,
-  ) async {
+  testWidgets('Verify email does not check on its own', (tester) async {
     final auth = FakeAuthRepository(
       initialSession: const AuthSession(
         uid: 'student',
         email: 'student@university.edu',
         emailVerified: false,
       ),
-      actionError: StateError('offline'),
     );
     addTearDown(auth.dispose);
     final router = await pumpApp(
@@ -145,31 +142,14 @@ void main() {
       path: '/verify-email',
       authRepository: auth,
     );
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(seconds: 12));
     expect(auth.calls, isEmpty);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump(const Duration(seconds: 4));
-    expect(auth.calls, ['refreshSession']);
-    expect(find.byType(SnackBar), findsNothing);
-    auth.actionError = null;
-    await tester.pump(const Duration(seconds: 4));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Your email is not verified'), findsNothing);
-    expect(find.textContaining('You can request a new link'), findsOneWidget);
-    auth.currentSession = const AuthSession(
-      uid: 'student',
-      email: 'student@university.edu',
-      emailVerified: true,
-    );
-    await tester.pump(const Duration(seconds: 4));
-    await tester.pumpAndSettle();
-    expect(router.state.uri.path, '/');
-    await tester.pump(const Duration(seconds: 8));
-    expect(auth.calls.where((call) => call == 'refreshSession'), hasLength(3));
+    expect(router.state.uri.path, '/verify-email');
   });
 
-  testWidgets('Leaving verification cancels polling', (tester) async {
+  testWidgets('Verify email: Change email signs out the account', (
+    tester,
+  ) async {
     final auth = FakeAuthRepository(
       initialSession: const AuthSession(
         uid: 'student',
@@ -179,10 +159,8 @@ void main() {
     );
     addTearDown(auth.dispose);
     await pumpApp(tester, path: '/verify-email', authRepository: auth);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.tap(find.text('Change email'));
     await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 8));
     expect(auth.calls, ['signOut']);
     expect(auth.currentSession, isNull);
   });
