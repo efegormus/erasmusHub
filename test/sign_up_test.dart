@@ -1,4 +1,5 @@
 import 'package:erasmus_hub/core/router/app_routes.dart';
+import 'package:erasmus_hub/models/university.dart';
 import 'package:erasmus_hub/models/user_profile.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -6,15 +7,41 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'support/fake_backend.dart';
+import 'support/fake_university_repository.dart';
 import 'support/pump_app.dart';
 
 const _email = 'student@sabanciuniv.edu';
 const _password = 'password123';
 
+/// The universities Firestore would hold for the home university list.
+FakeUniversityRepository _universities() => FakeUniversityRepository(const [
+  University(
+    id: 'sabanci',
+    name: 'Sabanci University',
+    city: 'Istanbul',
+    country: 'Turkey',
+  ),
+  University(
+    id: 'leuven',
+    name: 'KU Leuven',
+    city: 'Leuven',
+    country: 'Belgium',
+  ),
+  University(
+    id: 'pending',
+    name: 'Pending University',
+    city: 'Istanbul',
+    country: 'Turkey',
+    approved: false,
+    createdBy: 'someone-else',
+  ),
+]);
+
 Future<GoRouter> _openSignUp(
   WidgetTester tester, {
   required FakeAuthRepository auth,
   required FakeProfileRepository profiles,
+  FakeUniversityRepository? universities,
 }) {
   addTearDown(auth.dispose);
   addTearDown(profiles.dispose);
@@ -23,6 +50,7 @@ Future<GoRouter> _openSignUp(
     path: AppRoutes.signUpAccount,
     authRepository: auth,
     profileRepository: profiles,
+    universityRepository: universities ?? _universities(),
   );
 }
 
@@ -43,10 +71,14 @@ Future<void> _completeAccountStep(WidgetTester tester) async {
 }
 
 /// Types a prefix and picks the suggestion, like a student would.
-Future<void> _pickUniversity(WidgetTester tester) async {
-  await tester.enterText(find.byType(TextFormField).at(1), 'Sab');
+Future<void> _pickUniversity(
+  WidgetTester tester, {
+  String prefix = 'Sab',
+  String name = 'Sabanci University',
+}) async {
+  await tester.enterText(find.byType(TextFormField).at(1), prefix);
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Sabancı University'));
+  await tester.tap(find.text(name));
   await tester.pumpAndSettle();
 }
 
@@ -187,6 +219,38 @@ void main() {
     expect(auth.calls, isEmpty);
   });
 
+  testWidgets('The home university list comes from Firestore, approved ones '
+      'only', (tester) async {
+    final auth = FakeAuthRepository();
+    final profiles = FakeProfileRepository();
+    await _openSignUp(tester, auth: auth, profiles: profiles);
+    await _completeAccountStep(tester);
+    await _fillProfileStep(tester);
+    await tester.enterText(find.byType(TextFormField).at(1), 'Pend');
+    await tester.pumpAndSettle();
+    expect(find.text('Pending University'), findsNothing);
+    await _pickUniversity(tester, prefix: 'Leu', name: 'KU Leuven');
+    await _tap(tester, find.text('Create account'));
+    expect(profiles.saved.single.homeUniversity, 'KU Leuven');
+  });
+
+  testWidgets('The built-in list is used when the universities cannot be '
+      'loaded', (tester) async {
+    final auth = FakeAuthRepository();
+    final profiles = FakeProfileRepository();
+    final universities = _universities()..watchError = StateError('offline');
+    await _openSignUp(
+      tester,
+      auth: auth,
+      profiles: profiles,
+      universities: universities,
+    );
+    await _completeAccountStep(tester);
+    await _fillProfileStep(tester);
+    await _tap(tester, find.text('Create account'));
+    expect(profiles.saved.single.homeUniversity, 'Sabanci University');
+  });
+
   testWidgets('Creating the account signs up, saves the profile and opens '
       'Verify email', (tester) async {
     final auth = FakeAuthRepository();
@@ -202,7 +266,7 @@ void main() {
     expect(saved.id, 'test-user');
     expect(saved.name, 'Ada Lovelace');
     expect(saved.email, _email);
-    expect(saved.homeUniversity, 'Sabancı University');
+    expect(saved.homeUniversity, 'Sabanci University');
     expect(saved.major, 'Computer Science');
     expect(saved.minor, 'Economics');
     expect(saved.status, ExchangeStatus.returned);

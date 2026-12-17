@@ -20,7 +20,7 @@ String _capitalizeWord(String word) {
 /// "computer science", "Computer science" and "Computer Science" are one
 /// department. Every word starts with a capital letter and the rest is lower
 /// case. Turkish letters are replaced with English ones (İ→I, ı→i, ş→s, ğ→g, ü→u, ö→o, ç→c). A short all-capital word such as "IE" or "CS" is kept as an acronym.
-String normalizeDepartment(String text) => _asciiOnly(text)
+String normalizeDepartment(String text) => asciiOnly(text)
     .trim()
     .split(RegExp(r'\s+'))
     .where((word) => word.isNotEmpty)
@@ -38,10 +38,10 @@ String _normalizeDepartmentWord(String word) {
   return '${first.toUpperCase()}${rest.toLowerCase()}';
 }
 
-/// Department names are written with English letters only, so Turkish letters
-/// are replaced: "İŞLETME" and "isletme" are the same department, and
-/// "Mühendisliği" becomes "Muhendisligi".
-String _asciiOnly(String text) {
+/// Replaces Turkish letters with English ones: "İŞLETME" and "isletme" are the
+/// same text, "Mühendisliği" becomes "Muhendisligi" and "Sabancı" becomes
+/// "Sabanci". Department names and university names are compared this way.
+String asciiOnly(String text) {
   const from = 'çÇğĞıİöÖşŞüÜ';
   const to = 'cCgGiIoOsSuU';
   final buffer = StringBuffer();

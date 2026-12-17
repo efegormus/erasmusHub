@@ -150,8 +150,9 @@ class OwnerRulesTest(unittest.TestCase):
             self.assert_status(200, 'GET', 'universities', token)
             self.assert_status(403, 'PATCH', path, token, self.fields(**valid))
             self.assert_status(403, 'DELETE', path, token)
+        # University names are public: sign-up lists them before an account exists.
         for target in (path, 'universities'):
-            self.assert_status(403, 'GET', target)
+            self.assert_status(200, 'GET', target)
         self.assert_status(200, 'PATCH', 'universities/with-image', alice,
                            self.fields(**valid, imageUrl='https://example.test/image.png'))
         invalid = [dict(valid, approved=True), dict(valid, createdBy=self.accounts[1][0]),

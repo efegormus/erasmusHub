@@ -7,16 +7,19 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/validators.dart';
 import '../../models/user_profile.dart';
+import '../../providers/university_provider.dart';
 import '../../services/repositories/auth_repository.dart';
 import '../../services/repositories/profile_repository.dart';
 import 'auth_error_messages.dart';
 import 'sign_up_credentials.dart';
 
-/// Temporary list until the shared university data is on `main`.
-const _universities = [
-  'Sabancı University',
-  'Boğaziçi University',
-  'Koç University',
+/// Used only when the Firestore list cannot be loaded (no connection, or the
+/// rules do not allow it yet). Written with English letters only so the names
+/// match the ones in the `universities` collection.
+const _fallbackUniversities = [
+  'Sabanci University',
+  'Bogazici University',
+  'Koc University',
   'Middle East Technical University',
   'Istanbul Technical University',
   'Bilkent University',
@@ -38,9 +41,33 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
   final _minor = TextEditingController();
   ExchangeStatus _status = ExchangeStatus.planning;
   TextEditingController? _universityField;
+  List<String> _universities = _fallbackUniversities;
   bool _submitting = false;
   SignUpCredentials? _credentials;
   String? _createdUid;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUniversities();
+  }
+
+  /// The home university list is every approved university in Firestore, the
+  /// same ones Add exchange offers. The list is public so it also loads before
+  /// the student has an account; on any failure the built-in list is used.
+  Future<void> _loadUniversities() async {
+    try {
+      final loaded = await context.read<UniversityProvider>().loadAll();
+      final names = <String>{
+        for (final university in loaded)
+          if (university.name.trim().isNotEmpty) university.name.trim(),
+      }.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      if (!mounted || names.isEmpty) return;
+      setState(() => _universities = names);
+    } catch (_) {
+      // Keep the built-in list.
+    }
+  }
 
   @override
   void dispose() {
