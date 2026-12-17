@@ -68,9 +68,11 @@ Use Flutter **3.47.6 stable** with Dart **3.13.5** and the committed
 
 3. With one device running, use `flutter run`. With several, pass its ID,
    for example `flutter run -d emulator-5554`. Android and iOS are configured.
-4. Sign in with a project test account or register with a university email.
-   The default build connects to the shared Firebase project. Writes persist
-   there. Offline widget tests use injected repositories.
+4. Sign in with the project test account or register with a university email
+   (`.edu` or `.edu.tr`; the e-mail address must be verified before Home opens).
+   The test account is given in the Step 3 PDF and is not stored in this
+   repository. The default build connects to the shared Firebase project. Writes
+   persist there. Offline widget tests use injected repositories.
 
 ## Firebase setup
 
@@ -137,7 +139,10 @@ and exchange experiences, universities, posts, comments, reports and places. The
 [router guard](docs/router-auth.md) checks session state. Firestore rules enforce
 ownership independently. Reports are write-only for clients. Theme preferences
 and the Places city and category filter are stored locally with Shared
-Preferences. See the [test helper](docs/widget-test-helper.md) for offline
+Preferences (theme, Home country filter, Places city and category). New
+universities are saved with `approved: false` and the creator's user ID; the
+team approves them in the Firebase console by setting `approved` to `true`. See
+the [test helper](docs/widget-test-helper.md) for offline
 screen tests.
 
 ## 👥 Development Team
@@ -146,13 +151,14 @@ screen tests.
 
 | Team Member | Student ID | Responsibility |
 |-------------|------------|----------------|
-| Onur Utku Batmaz | 34507 | Authentication, profiles, contact links |
-| Mehmet Eren Adıyaman | 33953 | Browsing and search |
-| İbrahim Halil Aydın | 35714 | Posts, comments, ratings |
-| Rümeysa Şahin | 34069 | Places, city ratings, matching |
-| Efe Görmüş | 34417 | Database, Firestore rules, navigation, UI |
+| Onur Utku Batmaz | 34507 | Sign up, login, e-mail verification, profiles and exchange experiences, Matches, contact links |
+| Mehmet Eren Adıyaman | 33953 | Universities, Home search and filters, Add university and approval, University detail |
+| İbrahim Halil Aydın | 35714 | Posts, comments, ratings, reports, My posts |
+| Rümeysa Şahin | 34069 | Places, place reviews |
+| Efe Görmüş | 34417 | Firebase setup, Firestore rules, navigation, shared UI, tests |
 
-**Step 1 Coordinator:** Onur Utku Batmaz
+**Step 1 Coordinator:** Onur Utku Batmaz  
+**Step 3 Coordinator:** Onur Utku Batmaz
 
 ## Project status
 
