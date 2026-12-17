@@ -131,6 +131,22 @@ Future<void> pickCountry(WidgetTester tester, String country) async {
   await tester.pumpAndSettle();
 }
 
+/// Like Firestore: the post list never contains comments, they are counted
+/// separately.
+class _CountingPostRepository extends FakePostRepository {
+  _CountingPostRepository(super.initial, this.counts);
+
+  final Map<String, int> counts;
+  Object? countError;
+
+  @override
+  Future<int> countComments(String postId) async {
+    final error = countError;
+    if (error != null) throw error;
+    return counts[postId] ?? 0;
+  }
+}
+
 void main() {
   testWidgets('Home lists universities and search narrows the list', (
     tester,
@@ -351,6 +367,60 @@ void main() {
     );
     expect(find.text('Cheap and fun'), findsOneWidget);
     expect(find.text('Other university'), findsNothing);
+  });
+
+  testWidgets('Detail shows the comment counts and refreshes them', (
+    tester,
+  ) async {
+    final posts = _CountingPostRepository(
+      [
+        fakePost('p1', 'charles-university', title: 'Cheap and fun'),
+        fakePost('p2', 'charles-university', title: 'Great professors'),
+      ],
+      {'p1': 1, 'p2': 3},
+    );
+    final router = await openScreens(
+      tester,
+      '/universities/charles-university',
+      repository: FakeUniversityRepository([charles]),
+      posts: posts,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Great professors'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Tester · Fall 2025 · 1 comment'), findsOneWidget);
+    expect(find.text('Tester · Fall 2025 · 3 comments'), findsOneWidget);
+
+    // A comment written on the post page is counted after coming back.
+    await tester.tap(find.text('Cheap and fun'));
+    await tester.pumpAndSettle();
+    expect(find.text('Post page'), findsOneWidget);
+    posts.counts['p1'] = 2;
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Tester · Fall 2025 · 2 comments'), findsOneWidget);
+  });
+
+  testWidgets('Detail leaves the comment count out when counting fails', (
+    tester,
+  ) async {
+    await openScreens(
+      tester,
+      '/universities/charles-university',
+      repository: FakeUniversityRepository([charles]),
+      posts: _CountingPostRepository([
+        fakePost('p1', 'charles-university', title: 'Cheap and fun'),
+      ], {})..countError = Exception('offline'),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Cheap and fun'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Tester · Fall 2025'), findsOneWidget);
+    expect(find.textContaining('comment'), findsNothing);
   });
 
   testWidgets('Detail keeps the header when posts fail to load', (
