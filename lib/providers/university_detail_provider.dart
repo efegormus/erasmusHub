@@ -29,6 +29,7 @@ class UniversityDetailProvider extends ChangeNotifier {
   List<Post> _postList = const [];
   bool _postsLoading = true;
   Object? _postsError;
+  Map<String, int> _commentCounts = const {};
 
   University? get university => _university;
   bool get isLoading => _isLoading;
@@ -40,6 +41,9 @@ class UniversityDetailProvider extends ChangeNotifier {
   List<Post> get posts => _postList;
   bool get postsLoading => _postsLoading;
   Object? get postsError => _postsError;
+
+  /// Comments of one post; null until counted or when counting failed.
+  int? commentCount(String postId) => _commentCounts[postId];
 
   double? get overallAverage => overallAverageOf(_postList);
   double? categoryAverage(RatingCategory category) =>
@@ -74,6 +78,7 @@ class UniversityDetailProvider extends ChangeNotifier {
               _postsError = null;
               _postsLoading = false;
               _notify();
+              unawaited(_countComments(posts));
             },
             onError: (Object error, StackTrace stack) {
               _postsError = error;
@@ -85,6 +90,26 @@ class UniversityDetailProvider extends ChangeNotifier {
       _postsError = error;
       _postsLoading = false;
     }
+    _notify();
+  }
+
+  /// Comments live in a subcollection, so the post list does not contain them.
+  /// The old numbers stay on screen until the new ones arrive.
+  Future<void> _countComments(List<Post> posts) async {
+    final counts = <String, int>{};
+    await Future.wait([
+      for (final post in posts)
+        () async {
+          try {
+            counts[post.id] = await _posts.countComments(post.id);
+          } catch (_) {
+            // The card then leaves the number out; the post still opens.
+          }
+        }(),
+    ]);
+    // A newer list has already started its own count.
+    if (_disposed || !identical(posts, _postList)) return;
+    _commentCounts = counts;
     _notify();
   }
 

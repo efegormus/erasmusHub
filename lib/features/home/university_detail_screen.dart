@@ -210,6 +210,7 @@ class _UniversityDetailViewState extends State<_UniversityDetailView> {
                       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                       child: _PostSummaryCard(
                         post: post,
+                        comments: detail.commentCount(post.id),
                         onTap: () => _openPost(post.id),
                       ),
                     ),
@@ -224,14 +225,20 @@ class _UniversityDetailViewState extends State<_UniversityDetailView> {
 
 /// "Great courses, hard housing / Onur · Fall 2025 · 2 comments"
 class _PostSummaryCard extends StatelessWidget {
-  const _PostSummaryCard({required this.post, required this.onTap});
+  const _PostSummaryCard({
+    required this.post,
+    required this.comments,
+    required this.onTap,
+  });
 
   final Post post;
+
+  /// Null while the number is unknown; it is then left out.
+  final int? comments;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final comments = post.comments.length;
     return AppCard(
       onTap: onTap,
       child: Column(
@@ -246,8 +253,12 @@ class _PostSummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            '${post.author} · ${post.term} · '
-            '${comments == 1 ? '1 comment' : '$comments comments'}',
+            [
+              post.author,
+              post.term,
+              if (comments != null)
+                comments == 1 ? '1 comment' : '$comments comments',
+            ].join(' · '),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),

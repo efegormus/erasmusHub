@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -109,75 +110,89 @@ class _HomeScreenState extends State<HomeScreen> {
     final universities = context.watch<UniversityProvider>();
     final results = _results(averages);
     final query = _search.text.trim();
-    return Scaffold(
-      body: SafeArea(
-        child: CustomScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.sm,
-              ),
-              sliver: SliverToBoxAdapter(child: _buildHeader()),
-            ),
-            // A new search keeps the previous list on screen with a thin bar,
-            // so the list does not flash on every key press.
-            if (universities.isLoading && universities.universities.isNotEmpty)
-              const SliverToBoxAdapter(child: LinearProgressIndicator()),
-            if (universities.isLoading && universities.universities.isEmpty)
-              const SliverFillRemaining(
-                hasScrollBody: false,
-                child: LoadingView(message: 'Loading universities…'),
-              )
-            else if (universities.error != null)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: ErrorView(
-                  title: 'Could not load universities',
-                  message: 'Check your connection and try again.',
-                  onRetry: universities.retry,
-                ),
-              )
-            else if (results.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: EmptyView(
-                  icon: Icons.search_off,
-                  title: query.isEmpty
-                      ? 'No universities found'
-                      : 'No results for “$query”',
-                  message: 'Check the spelling or add the university yourself.',
-                  actionLabel: 'Add university',
-                  onAction: _openAddUniversity,
-                ),
-              )
-            else ...[
+    // Home has no AppBar to style the status bar, so without this Android
+    // shows its grey default when the app starts here.
+    final overlay = Theme.of(context).brightness == Brightness.dark
+        ? SystemUiOverlayStyle.light
+        : SystemUiOverlayStyle.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlay.copyWith(statusBarColor: Colors.transparent),
+      child: Scaffold(
+        body: SafeArea(
+          child: CustomScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            slivers: [
               SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                sliver: SliverList.separated(
-                  itemCount: results.length,
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(height: AppSpacing.xs),
-                  itemBuilder: (context, index) {
-                    final university = results[index];
-                    return UniversityCard(
-                      key: ValueKey(university.id),
-                      university: university,
-                      average: averages[university.id],
-                      postCount: available
-                          ? (groups[university.id]?.length ?? 0)
-                          : null,
-                      onTap: () => _openUniversity(university.id),
-                    );
-                  },
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                  AppSpacing.sm,
                 ),
+                sliver: SliverToBoxAdapter(child: _buildHeader()),
               ),
-              const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
+              // A new search keeps the previous list on screen with a thin bar,
+              // so the list does not flash on every key press.
+              if (universities.isLoading &&
+                  universities.universities.isNotEmpty)
+                const SliverToBoxAdapter(child: LinearProgressIndicator()),
+              if (universities.isLoading && universities.universities.isEmpty)
+                const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: LoadingView(message: 'Loading universities…'),
+                )
+              else if (universities.error != null)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: ErrorView(
+                    title: 'Could not load universities',
+                    message: 'Check your connection and try again.',
+                    onRetry: universities.retry,
+                  ),
+                )
+              else if (results.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: EmptyView(
+                    icon: Icons.search_off,
+                    title: query.isEmpty
+                        ? 'No universities found'
+                        : 'No results for “$query”',
+                    message:
+                        'Check the spelling or add the university yourself.',
+                    actionLabel: 'Add university',
+                    onAction: _openAddUniversity,
+                  ),
+                )
+              else ...[
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  sliver: SliverList.separated(
+                    itemCount: results.length,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(height: AppSpacing.xs),
+                    itemBuilder: (context, index) {
+                      final university = results[index];
+                      return UniversityCard(
+                        key: ValueKey(university.id),
+                        university: university,
+                        average: averages[university.id],
+                        postCount: available
+                            ? (groups[university.id]?.length ?? 0)
+                            : null,
+                        onTap: () => _openUniversity(university.id),
+                      );
+                    },
+                  ),
+                ),
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: AppSpacing.md),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
