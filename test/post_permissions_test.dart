@@ -30,6 +30,20 @@ University _university(String id, String name) =>
 
 void main() {
   group('canPostAbout', () {
+    test('Turkish and English spellings of a university are the same', () {
+      expect(canPostAbout(_student, 'Sabanci University'), isTrue);
+      expect(canPostAbout(_student, '  SABANCI   university '), isTrue);
+      const other = UserProfile(
+        id: 'u2',
+        name: 'Bora Student',
+        email: 'bora@sabanciuniv.edu',
+        homeUniversity: 'Sabanci University',
+        major: 'Economics',
+        status: ExchangeStatus.planning,
+      );
+      expect(canPostAbout(other, 'Sabancı University'), isTrue);
+    });
+
     test('home university matches', () {
       expect(canPostAbout(_student, 'Sabancı University'), isTrue);
     });
@@ -62,8 +76,11 @@ void main() {
         experiences: [_experience('  TU Delft ', ExchangeStatus.returned)],
       );
       expect(canPostAbout(profile, 'tu delft'), isTrue);
-      expect(canPostAbout(profile, ' SABANCI UNIVERSITY '), isFalse);
+      // The home university is "Sabancı University": Turkish and English
+      // letters, case and extra spaces do not matter.
+      expect(canPostAbout(profile, ' SABANCI UNIVERSITY '), isTrue);
       expect(canPostAbout(profile, 'sabancı university  '), isTrue);
+      expect(canPostAbout(profile, 'Koc University'), isFalse);
     });
 
     test('no profile or an empty name never matches', () {
