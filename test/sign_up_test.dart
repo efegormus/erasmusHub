@@ -61,7 +61,62 @@ Future<void> _fillProfileStep(WidgetTester tester) async {
   await _pickUniversity(tester);
 }
 
+class _FirstMailFails extends FakeAuthRepository {
+  @override
+  Future<void> sendEmailVerification() async {
+    if (!calls.contains('sendEmailVerification')) {
+      calls.add('sendEmailVerification');
+      throw StateError('offline');
+    }
+    await super.sendEmailVerification();
+  }
+}
+
 void main() {
+  testWidgets(
+    'A failed first email allows immediate resend without another signup',
+    (tester) async {
+      final auth = _FirstMailFails();
+      final profiles = FakeProfileRepository();
+      await _openSignUp(tester, auth: auth, profiles: profiles);
+      await _completeAccountStep(tester);
+      await _fillProfileStep(tester);
+      await _tap(tester, find.text('Create account'));
+      expect(
+        find.textContaining('Could not send the verification email'),
+        findsOneWidget,
+      );
+      expect(find.text('Verification link sent to'), findsNothing);
+      await _tap(tester, find.text('Resend link'));
+      expect(find.text('Verification link sent to'), findsOneWidget);
+      expect(auth.calls, [
+        'signUp',
+        'sendEmailVerification',
+        'sendEmailVerification',
+      ]);
+      expect(profiles.saved, hasLength(1));
+    },
+  );
+
+  testWidgets(
+    'A pre-existing session cannot be reused to overwrite a profile',
+    (tester) async {
+      final auth = FakeAuthRepository();
+      await auth.signIn(email: 'other@university.edu', password: _password);
+      final profiles = FakeProfileRepository();
+      await _openSignUp(tester, auth: auth, profiles: profiles);
+      await _completeAccountStep(tester);
+      await _fillProfileStep(tester);
+      await _tap(tester, find.text('Create account'));
+      expect(profiles.saved, isEmpty);
+      expect(auth.calls, ['signIn']);
+      expect(
+        find.text('Log out before creating a new account.'),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('Step 1 rejects a non-university email, a short password and '
       'a mismatch', (tester) async {
     final auth = FakeAuthRepository();
@@ -119,11 +174,7 @@ void main() {
     tester,
   ) async {
     final auth = FakeAuthRepository();
-    await _openSignUp(
-      tester,
-      auth: auth,
-      profiles: FakeProfileRepository(),
-    );
+    await _openSignUp(tester, auth: auth, profiles: FakeProfileRepository());
     await _completeAccountStep(tester);
     await _fillProfileStep(tester);
     await tester.enterText(

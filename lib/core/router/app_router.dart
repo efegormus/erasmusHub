@@ -111,8 +111,10 @@ GoRouter createAppRouter({
     GoRoute(
       path: AppRoutes.verifyEmail,
       name: 'verifyEmail',
-      builder: (context, state) =>
-          VerifyEmailScreen(email: state.uri.queryParameters['email']),
+      builder: (context, state) => VerifyEmailScreen(
+        email: state.uri.queryParameters['email'],
+        sendFailed: state.uri.queryParameters['sendFailed'] == '1',
+      ),
     ),
     GoRoute(
       path: AppRoutes.addUniversity,

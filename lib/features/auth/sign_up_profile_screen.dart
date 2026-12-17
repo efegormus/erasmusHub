@@ -40,6 +40,7 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
   TextEditingController? _universityField;
   bool _submitting = false;
   SignUpCredentials? _credentials;
+  String? _createdUid;
 
   @override
   void dispose() {
@@ -58,7 +59,7 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
   }
 
   Future<void> _createAccount() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_submitting || !_formKey.currentState!.validate()) return;
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
     // Keep the credentials: the router refreshes once the account exists, and
@@ -77,15 +78,30 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
     final profiles = context.read<ProfileRepository>();
     setState(() => _submitting = true);
     try {
-      // After a failed profile save the account already exists; retry only the save.
+      // Only this form's own sign-up can be resumed after a failed save.
+      if (auth.currentSession != null &&
+          auth.currentSession?.uid != _createdUid) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Log out before creating a new account.'),
+          ),
+        );
+        return;
+      }
       if (auth.currentSession == null) {
         await auth.signUp(
           email: credentials.email,
           password: credentials.password,
         );
+        _createdUid = auth.currentSession?.uid;
       }
       final uid = auth.currentSession?.uid;
-      if (uid == null) throw StateError('No session after sign up.');
+      if (uid == null ||
+          uid != _createdUid ||
+          auth.currentSession?.email?.toLowerCase() !=
+              credentials.email.trim().toLowerCase()) {
+        throw StateError('Unexpected session after sign up.');
+      }
       await profiles.saveProfile(
         UserProfile(
           id: uid,
@@ -97,13 +113,22 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
           status: _status,
         ),
       );
+      if (!mounted || auth.currentSession?.uid != uid) return;
+      var sent = true;
       try {
         await auth.sendEmailVerification();
       } catch (_) {
-        // The Verify email screen offers Resend, so this is not fatal.
+        sent = false;
       }
+      if (!mounted || auth.currentSession?.uid != uid) return;
       router.go(
-        '${AppRoutes.verifyEmail}?email=${Uri.encodeQueryComponent(credentials.email)}',
+        Uri(
+          path: AppRoutes.verifyEmail,
+          queryParameters: {
+            'email': credentials.email,
+            if (!sent) 'sendFailed': '1',
+          },
+        ).toString(),
       );
     } catch (error) {
       messenger
