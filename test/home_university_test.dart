@@ -481,6 +481,37 @@ void main() {
     expect(find.text('Could not load posts'), findsOneWidget);
   });
 
+  testWidgets('Detail keeps the loaded posts when the connection is lost', (
+    tester,
+  ) async {
+    final posts = FakePostRepository([
+      fakePost('p1', 'charles-university', title: 'Cheap and fun'),
+    ]);
+    final router = await openScreens(
+      tester,
+      '/universities/charles-university',
+      repository: FakeUniversityRepository([charles]),
+      posts: posts,
+    );
+    final card = find.text('Cheap and fun');
+    await tester.scrollUntilVisible(
+      card,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    posts.failWatchers(_offline);
+    await tester.pumpAndSettle();
+    expect(card, findsOneWidget);
+
+    // Coming back from a post reads the posts again, which fails too.
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(card, findsOneWidget);
+    expect(find.text('Could not load posts'), findsNothing);
+  });
+
   testWidgets('Unknown university id is recoverable', (tester) async {
     await openScreens(tester, '/universities/nowhere');
     expect(find.text('This university is not available.'), findsOneWidget);
