@@ -87,6 +87,33 @@ void main() {
     provider.dispose();
   });
 
+  test('a failed search uses the last complete list', () async {
+    final repo = FakeUniversityRepository(_seed);
+    final provider = UniversityProvider(repo)..bindUser('a');
+    await pumpEventQueue();
+    repo.watchError = Exception('offline');
+
+    provider.setCountry('Sweden');
+    await pumpEventQueue();
+    expect(provider.error, isNotNull);
+    expect(provider.universities.map((u) => u.id), ['lund', 'uppsala']);
+    provider.setQuery('UPP');
+    await pumpEventQueue();
+    expect(provider.universities.map((u) => u.id), ['uppsala']);
+    provider
+      ..setQuery('')
+      ..setCountry(null);
+    await pumpEventQueue();
+    expect(provider.universities, hasLength(3));
+
+    // The next user never sees the list of the previous one.
+    provider.bindUser('b');
+    await pumpEventQueue();
+    expect(provider.universities, isEmpty);
+    expect(provider.error, isNotNull);
+    provider.dispose();
+  });
+
   test('addUniversity updates the list and rejects duplicate names', () async {
     final repo = FakeUniversityRepository(_seed);
     final provider = UniversityProvider(repo)..bindUser('a');

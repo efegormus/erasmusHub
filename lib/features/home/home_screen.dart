@@ -141,7 +141,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   hasScrollBody: false,
                   child: LoadingView(message: 'Loading universities…'),
                 )
-              else if (universities.error != null)
+              else if (universities.error != null &&
+                  universities.universities.isEmpty)
                 SliverFillRemaining(
                   hasScrollBody: false,
                   child: ErrorView(
@@ -165,6 +166,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 )
               else ...[
+                if (universities.error != null)
+                  SliverToBoxAdapter(
+                    child: _buildSavedListNotice(universities.retry),
+                  ),
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.md,
@@ -197,6 +202,22 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+
+  /// The list below is the last one that was loaded.
+  Widget _buildSavedListNotice(VoidCallback onRetry) => Padding(
+    padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, 4),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            'Could not refresh. Showing the last loaded universities.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+        TextButton(onPressed: onRetry, child: const Text('Try again')),
+      ],
+    ),
+  );
 
   Widget _buildHeader() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -8,6 +8,7 @@ import 'package:erasmus_hub/models/post.dart';
 import 'package:erasmus_hub/models/university.dart';
 import 'package:erasmus_hub/services/repositories/post_repository.dart';
 import 'package:erasmus_hub/services/repositories/university_repository.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -131,6 +132,12 @@ Future<void> pickCountry(WidgetTester tester, String country) async {
   await tester.pumpAndSettle();
 }
 
+/// What Firestore reports without a connection.
+final _offline = FirebaseException(
+  plugin: 'cloud_firestore',
+  code: 'unavailable',
+);
+
 /// Like Firestore: the post list never contains comments, they are counted
 /// separately.
 class _CountingPostRepository extends FakePostRepository {
@@ -207,6 +214,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Could not load universities'), findsNothing);
     expect(find.byType(UniversityCard), findsWidgets);
+  });
+
+  testWidgets('Home keeps the loaded list when the connection is lost', (
+    tester,
+  ) async {
+    final repository = FakeUniversityRepository(_universities);
+    final posts = FakePostRepository(_posts());
+    await openScreens(tester, '/', repository: repository, posts: posts);
+    expect(find.text('KU Leuven'), findsOneWidget);
+    expect(find.text('3.5 · 1 post'), findsOneWidget);
+
+    repository.failWatchers(_offline);
+    posts.failWatchers(_offline);
+    await tester.pumpAndSettle();
+    expect(find.text('KU Leuven'), findsOneWidget);
+    expect(find.text('3.5 · 1 post'), findsOneWidget);
+    expect(find.text('Could not load universities'), findsNothing);
+    expect(find.textContaining('Could not refresh.'), findsOneWidget);
+
+    // Search still works on the loaded list, and clearing it restores it.
+    await tester.enterText(find.byType(TextField), 'upp');
+    await tester.pumpAndSettle();
+    expect(find.byType(UniversityCard), findsOneWidget);
+    expect(find.text('Uppsala University'), findsOneWidget);
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    expect(find.text('KU Leuven'), findsOneWidget);
+
+    repository.watchError = null;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Could not refresh.'), findsNothing);
+    expect(find.text('KU Leuven'), findsOneWidget);
   });
 
   testWidgets('Home shows an empty state when there are no universities', (
