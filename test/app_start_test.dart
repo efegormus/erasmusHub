@@ -1,3 +1,5 @@
+import 'support/fake_connectivity_service.dart';
+
 import 'package:erasmus_hub/app.dart';
 
 import 'fixtures/posts_data.dart';
@@ -23,6 +25,7 @@ Future<void> _startApp(WidgetTester tester, FakeAuthRepository auth) async {
   await tester.pumpWidget(
     AppProviders(
       key: UniqueKey(),
+      connectivityService: FakeConnectivityService(),
       preferencesService: FakePreferencesService(),
       services: fakeServices(),
       authRepository: auth,
