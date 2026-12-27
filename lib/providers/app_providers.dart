@@ -31,6 +31,8 @@ import '../services/repositories/university_repository.dart';
 import 'post_provider.dart';
 import 'profile_provider.dart';
 import 'session_provider.dart';
+import 'connectivity_provider.dart';
+import '../services/connectivity_service.dart';
 import 'university_provider.dart';
 
 class AppProviders extends StatelessWidget {
@@ -38,6 +40,7 @@ class AppProviders extends StatelessWidget {
     super.key,
     required this.services,
     required this.child,
+    this.connectivityService,
     this.authRepository,
     this.profileRepository,
     this.preferencesService,
@@ -48,6 +51,7 @@ class AppProviders extends StatelessWidget {
     this.placeRepository,
   });
 
+  final ConnectivityService? connectivityService;
   final FirebaseServices services;
   final Widget child;
   final AuthRepository? authRepository;
@@ -62,6 +66,10 @@ class AppProviders extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
+      ChangeNotifierProvider<ConnectivityProvider>(
+        create: (_) =>
+            ConnectivityProvider(connectivityService ?? ConnectivityService()),
+      ),
       Provider<PreferencesService>(
         create: (_) => preferencesService ?? PreferencesService(),
       ),
