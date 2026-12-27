@@ -1,7 +1,10 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'session_cache_gate.dart';
+import 'services/cache_service.dart';
 import 'app_bootstrap.dart';
 import 'firebase_options.dart';
 import 'providers/app_providers.dart';
@@ -17,8 +20,11 @@ void main() {
         );
         return configureFirebase(app);
       },
-      builder: (services) =>
-          AppProviders(services: services, child: const ErasmusHubApp()),
+      builder: (services) => SessionCacheGate(
+        accounts: services.auth.authStateChanges().map((user) => user?.uid),
+        cache: CacheService(services.firestore, SharedPreferencesAsync()),
+        child: AppProviders(services: services, child: const ErasmusHubApp()),
+      ),
     ),
   );
 }
