@@ -5,7 +5,6 @@ import 'app.dart';
 import 'app_bootstrap.dart';
 import 'firebase_options.dart';
 import 'providers/app_providers.dart';
-import 'services/firebase_services.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,7 +15,7 @@ void main() {
         final app = await Firebase.initializeApp(
           options: DefaultFirebaseOptions.currentPlatform,
         );
-        return FirebaseServices.fromApp(app);
+        return configureFirebase(app);
       },
       builder: (services) =>
           AppProviders(services: services, child: const ErasmusHubApp()),
