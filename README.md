@@ -166,8 +166,8 @@ Step 3 integrates Firebase services and provider-backed screens. The feature
 list above describes the project scope. Places are stored in Firestore; run
 `flutter run -t tool/seed_places.dart` once while signed in to add demo places.
 Signed-in users can read and list full profiles, including email and contact
-fields, even when the UI hides email. Only the owner can change a profile or
-access its exchange experiences. See [Firestore permissions](docs/firestore-rules.md).
+fields, even when the UI hides email. Signed-in users can also read exchange
+experiences. Only the owner may edit the profile or its experiences. See [Firestore permissions](docs/firestore-rules.md).
 
 ## 📚 Course Information
 
