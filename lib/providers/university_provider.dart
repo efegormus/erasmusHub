@@ -24,6 +24,10 @@ class UniversityProvider extends ChangeNotifier {
   bool _active = true;
   StreamSubscription<List<University>>? _subscription;
   List<University> _universities = const [];
+
+  /// The last complete list, without a search or country filter. It fills in
+  /// for a query that fails, e.g. without a connection.
+  List<University> _all = const [];
   String _query = '';
   String? _country;
   bool _isLoading = true;
@@ -34,6 +38,9 @@ class UniversityProvider extends ChangeNotifier {
   String get query => _query;
   String? get country => _country;
   bool get isLoading => _isLoading;
+
+  /// The last read failed. [universities] then holds the matching ones from
+  /// the last complete list, if there was one.
   Object? get error => _error;
 
   /// Finished loading without an error, but nothing matches.
@@ -66,6 +73,7 @@ class UniversityProvider extends ChangeNotifier {
     _active = uid != null;
     // The old list may hold the previous user's unapproved universities.
     _universities = const [];
+    _all = const [];
     if (uid == null) {
       unawaited(_subscription?.cancel());
       _subscription = null;
@@ -125,6 +133,19 @@ class UniversityProvider extends ChangeNotifier {
   List<University> _visible(List<University> universities) =>
       universities.where((u) => u.isVisibleTo(_uid)).toList();
 
+  void _fail(Object error) {
+    _error = error;
+    _isLoading = false;
+    // Never leave the results of the previous search on screen.
+    final prefix = University.normalizeName(_query);
+    _universities = [
+      for (final u in _all)
+        if ((_country == null || u.country == _country) &&
+            University.normalizeName(u.name).startsWith(prefix))
+          u,
+    ];
+  }
+
   // Every search/filter change replaces the subscription, so a slow answer for
   // an old query can never overwrite the list for the current one.
   void _subscribe({bool notify = true}) {
@@ -138,20 +159,19 @@ class UniversityProvider extends ChangeNotifier {
           .listen(
             (universities) {
               _universities = _visible(universities);
+              if (_query.isEmpty && _country == null) _all = _universities;
               _error = null;
               _isLoading = false;
               _notify();
             },
             onError: (Object error, StackTrace stack) {
-              _error = error;
-              _isLoading = false;
+              _fail(error);
               _notify();
             },
           );
     } catch (error) {
       // A repository that fails to start must show an error, not crash.
-      _error = error;
-      _isLoading = false;
+      _fail(error);
     }
     if (notify) _notify();
   }

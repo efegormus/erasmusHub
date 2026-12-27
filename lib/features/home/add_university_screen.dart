@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -102,16 +105,23 @@ class _AddUniversityScreenState extends State<AddUniversityScreen> {
       });
       _formKey.currentState!.validate();
       showAppSnackBar(context, message: _takenMessage, isError: true);
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
       showAppSnackBar(
         context,
-        message: 'Could not add the university. Please try again.',
+        message: _isOffline(error)
+            ? 'No connection. Try again when you are online.'
+            : 'Could not add the university. Please try again.',
         isError: true,
       );
     }
   }
+
+  bool _isOffline(Object error) =>
+      error is TimeoutException ||
+      error is FirebaseException &&
+          const {'unavailable', 'network-request-failed'}.contains(error.code);
 
   void _back() {
     if (context.canPop()) {

@@ -189,9 +189,11 @@ class _UniversityDetailViewState extends State<_UniversityDetailView> {
                     actionLabel: 'Open Places',
                     onAction: () => context.go(AppRoutes.places),
                   )
-                else if (detail.postsLoading)
+                // Posts that were already loaded stay on screen while they are
+                // read again or when that fails.
+                else if (detail.postsLoading && posts.isEmpty)
                   const LoadingView(message: 'Loading posts…')
-                else if (detail.postsError != null)
+                else if (detail.postsError != null && posts.isEmpty)
                   ErrorView(
                     title: 'Could not load posts',
                     message: 'Check your connection and try again.',

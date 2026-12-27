@@ -33,9 +33,18 @@ class FakePostRepository implements PostRepository {
       return;
     }
     listener.add(read());
-    final sub = _changes.stream.listen((_) => listener.add(read()));
+    final sub = _changes.stream.listen(
+      (_) => listener.add(read()),
+      onError: listener.addError,
+    );
     listener.onCancel = sub.cancel;
   });
+
+  /// Fails the open watch streams and every new one, like a lost connection.
+  void failWatchers(Object error) {
+    watchError = error;
+    _changes.addError(error);
+  }
 
   void _check() {
     final error = actionError;

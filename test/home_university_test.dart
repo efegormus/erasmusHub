@@ -8,6 +8,7 @@ import 'package:erasmus_hub/models/post.dart';
 import 'package:erasmus_hub/models/university.dart';
 import 'package:erasmus_hub/services/repositories/post_repository.dart';
 import 'package:erasmus_hub/services/repositories/university_repository.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -131,6 +132,12 @@ Future<void> pickCountry(WidgetTester tester, String country) async {
   await tester.pumpAndSettle();
 }
 
+/// What Firestore reports without a connection.
+final _offline = FirebaseException(
+  plugin: 'cloud_firestore',
+  code: 'unavailable',
+);
+
 /// Like Firestore: the post list never contains comments, they are counted
 /// separately.
 class _CountingPostRepository extends FakePostRepository {
@@ -207,6 +214,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Could not load universities'), findsNothing);
     expect(find.byType(UniversityCard), findsWidgets);
+  });
+
+  testWidgets('Home keeps the loaded list when the connection is lost', (
+    tester,
+  ) async {
+    final repository = FakeUniversityRepository(_universities);
+    final posts = FakePostRepository(_posts());
+    await openScreens(tester, '/', repository: repository, posts: posts);
+    expect(find.text('KU Leuven'), findsOneWidget);
+    expect(find.text('3.5 · 1 post'), findsOneWidget);
+
+    repository.failWatchers(_offline);
+    posts.failWatchers(_offline);
+    await tester.pumpAndSettle();
+    expect(find.text('KU Leuven'), findsOneWidget);
+    expect(find.text('3.5 · 1 post'), findsOneWidget);
+    expect(find.text('Could not load universities'), findsNothing);
+    expect(find.textContaining('Could not refresh.'), findsOneWidget);
+
+    // Search still works on the loaded list, and clearing it restores it.
+    await tester.enterText(find.byType(TextField), 'upp');
+    await tester.pumpAndSettle();
+    expect(find.byType(UniversityCard), findsOneWidget);
+    expect(find.text('Uppsala University'), findsOneWidget);
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    expect(find.text('KU Leuven'), findsOneWidget);
+
+    repository.watchError = null;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Could not refresh.'), findsNothing);
+    expect(find.text('KU Leuven'), findsOneWidget);
   });
 
   testWidgets('Home shows an empty state when there are no universities', (
@@ -441,6 +481,37 @@ void main() {
     expect(find.text('Could not load posts'), findsOneWidget);
   });
 
+  testWidgets('Detail keeps the loaded posts when the connection is lost', (
+    tester,
+  ) async {
+    final posts = FakePostRepository([
+      fakePost('p1', 'charles-university', title: 'Cheap and fun'),
+    ]);
+    final router = await openScreens(
+      tester,
+      '/universities/charles-university',
+      repository: FakeUniversityRepository([charles]),
+      posts: posts,
+    );
+    final card = find.text('Cheap and fun');
+    await tester.scrollUntilVisible(
+      card,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    posts.failWatchers(_offline);
+    await tester.pumpAndSettle();
+    expect(card, findsOneWidget);
+
+    // Coming back from a post reads the posts again, which fails too.
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(card, findsOneWidget);
+    expect(find.text('Could not load posts'), findsNothing);
+  });
+
   testWidgets('Unknown university id is recoverable', (tester) async {
     await openScreens(tester, '/universities/nowhere');
     expect(find.text('This university is not available.'), findsOneWidget);
@@ -608,6 +679,34 @@ void main() {
     );
     // The button works again for a retry.
     expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
+  });
+
+  testWidgets('Add university says when there is no connection', (
+    tester,
+  ) async {
+    final repository = FakeUniversityRepository(_universities);
+    final router = await openScreens(tester, '/', repository: repository);
+    router.push('/add-university');
+    await tester.pumpAndSettle();
+    await fillAddForm(tester, 'University of Graz');
+
+    for (final error in [_offline, TimeoutException('slow')]) {
+      repository.createError = error;
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('No connection. Try again when you are online.'),
+        findsOneWidget,
+      );
+      ScaffoldMessenger.of(tester.element(submit)).clearSnackBars();
+      await tester.pumpAndSettle();
+    }
+
+    // The form stays open and the button works again.
+    repository.createError = null;
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(repository.universities.last.name, 'University of Graz');
   });
 
   testWidgets('Add university clears errors while the user fixes fields', (
