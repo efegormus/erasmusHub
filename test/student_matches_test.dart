@@ -1,6 +1,7 @@
 import 'package:erasmus_hub/core/utils/student_matches.dart';
 import 'package:erasmus_hub/models/student.dart';
 import 'package:erasmus_hub/models/user_profile.dart';
+import 'package:erasmus_hub/services/firestore_match_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Student _student(
@@ -80,6 +81,78 @@ void main() {
         _student('a', home: 'Sabancı University'),
       ], university: 'Sabanci University');
       expect(matches.single.label, kHomeUniversityLabel);
+    });
+  });
+
+  group('buildStudents', () {
+    const user = {
+      'name': 'mehmet eren',
+      'email': 'student@mit.edu',
+      'homeUniversity': 'MIT',
+      'major': 'computer science',
+      'status': 'planning',
+      'phone': '555',
+    };
+
+    test('makes one entry per exchange', () {
+      final students = buildStudents(
+        {'a': user},
+        {
+          'a': [
+            {
+              'hostUniversity': 'TU Delft',
+              'term': 'Fall 2024',
+              'department': 'Economics',
+              'status': 'returned',
+            },
+            {'hostUniversity': 'Lund University', 'status': 'planning'},
+          ],
+        },
+      );
+      expect(students.map((s) => s.hostUniversity), [
+        'TU Delft',
+        'Lund University',
+      ]);
+      expect(students.map((s) => s.status), [
+        ExchangeStatus.returned,
+        ExchangeStatus.planning,
+      ]);
+      // The major is used when the exchange has no department.
+      expect(students.map((s) => s.department), [
+        'Economics',
+        'Computer Science',
+      ]);
+      expect(students.first.name, 'Mehmet Eren');
+      expect(students.first.homeUniversity, 'MIT');
+    });
+
+    test('lists a student without posts or exchanges, without contacts', () {
+      final student = buildStudents({'a': user}, {}).single;
+      expect(student.hostUniversity, '');
+      expect(student.homeUniversity, 'MIT');
+      expect(student.status, ExchangeStatus.planning);
+      expect(student.hasContacts, isFalse);
+      expect(student.toMap().values, isNot(contains('student@mit.edu')));
+    });
+
+    test('skips unnamed users and survives wrong field types', () {
+      final students = buildStudents(
+        {
+          'a': {'name': 'ada', 'major': 4, 'homeUniversity': true},
+          'b': {'email': 'student@mit.edu'},
+        },
+        {
+          'a': [
+            {'hostUniversity': 'TU Delft', 'department': 7},
+          ],
+          'deleted': [
+            {'hostUniversity': 'TU Delft'},
+          ],
+        },
+      );
+      expect(students.single.id, 'a');
+      expect(students.single.department, '');
+      expect(students.single.status, ExchangeStatus.returned);
     });
   });
 }
