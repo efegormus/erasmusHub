@@ -1,11 +1,8 @@
-import '../core/utils/text_utils.dart';
 import '../models/university.dart';
 import '../models/student.dart';
 import '../models/post.dart';
 
 import 'dart:async';
-
-import '../models/user_profile.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -15,6 +12,7 @@ import 'package:provider/provider.dart';
 
 import '../services/firebase_auth_repository.dart';
 import '../services/firebase_services.dart';
+import '../services/firestore_match_repository.dart';
 import '../services/firestore_profile_repository.dart';
 import '../services/firestore_university_repository.dart';
 import '../services/firestore_post_repository.dart';
@@ -22,6 +20,7 @@ import '../services/firestore_place_repository.dart';
 import '../services/repositories/place_repository.dart';
 import 'places_provider.dart';
 import '../services/repositories/auth_repository.dart';
+import '../services/repositories/match_repository.dart';
 import '../services/repositories/post_repository.dart';
 import '../services/repositories/profile_repository.dart';
 import '../services/link_launcher.dart';
@@ -46,6 +45,7 @@ class AppProviders extends StatelessWidget {
     this.preferencesService,
     this.linkLauncher,
     this.matchStudents,
+    this.matchRepository,
     this.universityRepository,
     this.postRepository,
     this.placeRepository,
@@ -58,6 +58,7 @@ class AppProviders extends StatelessWidget {
   final ProfileRepository? profileRepository;
   final PreferencesService? preferencesService;
   final List<Student>? matchStudents;
+  final MatchRepository? matchRepository;
   final LinkLauncher? linkLauncher;
   final UniversityRepository? universityRepository;
   final PostRepository? postRepository;
@@ -147,10 +148,30 @@ class AppProviders extends StatelessWidget {
           error ?? StateError('Post stream failed'),
         ),
       ),
-      ProxyProvider<AsyncSnapshot<List<Post>>, List<Student>?>(
-        update: (_, snapshot, _) =>
-            matchStudents ??
-            (snapshot.hasData ? returnedAuthors(snapshot.requireData) : null),
+      Provider<MatchRepository>(
+        create: (context) =>
+            matchRepository ??
+            FirestoreMatchRepository(context.read<FirebaseFirestore>()),
+      ),
+      // Lazy: the students are read when Matches is opened for the first time.
+      StreamProvider<AsyncSnapshot<List<Student>>>(
+        initialData: const AsyncSnapshot.waiting(),
+        create: (context) {
+          final students = matchStudents;
+          return (students != null
+                  ? Stream.value(students)
+                  : _whileSignedIn<Student>(
+                      context.read<SessionProvider>(),
+                      context.read<MatchRepository>().watchStudents,
+                    ))
+              .map(
+                (list) => AsyncSnapshot.withData(ConnectionState.active, list),
+              );
+        },
+        catchError: (_, error) => AsyncSnapshot.withError(
+          ConnectionState.active,
+          error ?? StateError('Student stream failed'),
+        ),
       ),
       ChangeNotifierProxyProvider<SessionProvider, PostProvider>(
         // bind restarts the My posts listener when the account changes.
@@ -184,36 +205,6 @@ class AppProviders extends StatelessWidget {
     ],
     child: child,
   );
-}
-
-/// Only self-declared returnees who opted in through a published post.
-/// Never read another student's private profile or contact fields.
-List<Student> returnedAuthors(List<Post> posts) {
-  final result = <Student>[];
-  final seen = <(String, String, String)>{};
-  for (final post in posts) {
-    final uid = post.authorId;
-    if (!post.showInMatches ||
-        uid == null ||
-        uid.isEmpty ||
-        post.author.trim().isEmpty ||
-        post.major.trim().isEmpty ||
-        !seen.add((uid, post.universityId, normalizeDepartment(post.major)))) {
-      continue;
-    }
-    result.add(
-      Student(
-        id: uid,
-        name: capitalizeWords(post.author),
-        homeUniversity: '',
-        department: normalizeDepartment(post.major),
-        hostUniversity: post.universityName,
-        term: post.term,
-        status: ExchangeStatus.returned,
-      ),
-    );
-  }
-  return result;
 }
 
 /// Stop shared directory listeners at logout and reconnect for the next UID.

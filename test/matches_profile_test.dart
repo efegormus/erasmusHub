@@ -33,9 +33,7 @@ void main() {
   }
 
   group('All Departments', () {
-    testWidgets('shows every returned student of the university', (
-      tester,
-    ) async {
+    testWidgets('shows every student of the university', (tester) async {
       phoneSize(tester);
       await pumpApp(tester, path: '/matches');
 
@@ -53,7 +51,9 @@ void main() {
       expect(find.text('Elif K.'), findsOneWidget);
     });
 
-    testWidgets('still hides students who have not returned', (tester) async {
+    testWidgets('shows going students as well as returned ones', (
+      tester,
+    ) async {
       phoneSize(tester);
       await pumpApp(tester, path: '/matches');
 
@@ -61,8 +61,8 @@ void main() {
       await pick(tester, 1, 'All Departments');
 
       expect(find.text('Mert Y.'), findsOneWidget);
-      // Can is still planning.
-      expect(find.text('Can D.'), findsNothing);
+      expect(find.text('Can D.'), findsOneWidget);
+      expect(find.text('Going'), findsOneWidget);
     });
 
     testWidgets('shows the empty state without a department', (tester) async {
@@ -73,7 +73,7 @@ void main() {
       await pick(tester, 1, 'All Departments');
 
       expect(
-        find.text('No returned students from this university yet.'),
+        find.text('No students from this university yet.'),
         findsOneWidget,
       );
     });
