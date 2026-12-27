@@ -11,9 +11,9 @@ Configured project: `erasmushub-group25-2026` (ErasmusHub).
 - Default Cloud Firestore database: Standard / Native, `europe-west3`
   (Frankfurt), free tier enabled. No billing account was linked.
 - The [repository rules](firestore-rules.md) allow signed-in accounts to read
-  and list complete profiles, including email. Only the owner may write the
-  profile or access its experiences. Sign-up can save a profile before email
-  verification. Anonymous database access is denied.
+  and list complete profiles, including email and exchange experiences. Only
+  the owner may write the profile or its experiences. Sign-up can save a profile before email
+  verification. Anonymous access is limited to university reads.
 - `AppBootstrap` initializes Firebase before the provider tree is built.
 
 ## Reproduce client configuration
