@@ -21,7 +21,7 @@ import '../../features/profile/profile_screen.dart';
 import '../../features/auth/sign_up_account_screen.dart';
 import '../../features/auth/sign_up_profile_screen.dart';
 import '../../features/auth/verify_email_screen.dart';
-import '../../shared/screens/placeholder_screen.dart';
+import '../../shared/widgets/empty_view.dart';
 import '../../shared/widgets/app_shell.dart';
 import 'app_routes.dart';
 import '../../providers/session_provider.dart';
@@ -91,11 +91,16 @@ GoRouter createAppRouter({
     }
     return null;
   },
-  errorBuilder: (context, state) => const PlaceholderScreen(
-    title: 'Page not found',
-    detail: 'This link is not available.',
-    fallback: AppRoutes.login,
-    links: {'Back to login': AppRoutes.login},
+  errorBuilder: (context, state) => Scaffold(
+    body: SafeArea(
+      child: EmptyView(
+        icon: Icons.link_off,
+        title: 'Page not found',
+        message: 'This link is not available.',
+        actionLabel: 'Go to Home',
+        onAction: () => context.go(AppRoutes.home),
+      ),
+    ),
   ),
   routes: [
     GoRoute(
