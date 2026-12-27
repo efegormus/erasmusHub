@@ -73,6 +73,22 @@ GoRouter createAppRouter({
     if (!session.isAuthenticated && !publicAppPaths.contains(path)) {
       return AppRoutes.login;
     }
+    // A signed-in account that never verified its e-mail only gets the
+    // Verify email screen, however it got here (sign-up, login, old session).
+    final current = session.session;
+    if (session.isAuthenticated &&
+        current != null &&
+        !current.emailVerified &&
+        !publicAppPaths.contains(path)) {
+      final email = current.email?.trim() ?? '';
+      return Uri(
+        path: AppRoutes.verifyEmail,
+        queryParameters: {
+          if (email.isNotEmpty) 'email': email,
+          'notVerified': '1',
+        },
+      ).toString();
+    }
     return null;
   },
   errorBuilder: (context, state) => const PlaceholderScreen(
@@ -114,6 +130,7 @@ GoRouter createAppRouter({
       builder: (context, state) => VerifyEmailScreen(
         email: state.uri.queryParameters['email'],
         sendFailed: state.uri.queryParameters['sendFailed'] == '1',
+        notVerified: state.uri.queryParameters['notVerified'] == '1',
       ),
     ),
     GoRoute(

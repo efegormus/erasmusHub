@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -18,9 +19,19 @@ import 'resend_countdown.dart';
 /// Not verified: shown when "I verified my email" is tapped before
 /// verifying; Resend becomes available.
 class VerifyEmailScreen extends StatefulWidget {
-  const VerifyEmailScreen({super.key, this.email, this.sendFailed = false});
+  const VerifyEmailScreen({
+    super.key,
+    this.email,
+    this.sendFailed = false,
+    this.notVerified = false,
+  });
 
   final bool sendFailed;
+
+  /// True when an unverified account got here by logging in or restoring a
+  /// session: no link was just sent, so the page starts in the not verified
+  /// state and Resend is available.
+  final bool notVerified;
 
   /// Shown in the message when sign-up passes it as `?email=`.
   final String? email;
@@ -33,14 +44,15 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   late final String? _initialUid;
   bool _busy = false;
   final _countdown = ResendCountdown(const Duration(minutes: 3));
-  bool _notVerified = false;
+  late bool _notVerified;
   late bool _sendFailed;
 
   @override
   void initState() {
     super.initState();
     _sendFailed = widget.sendFailed;
-    if (!_sendFailed) _countdown.start();
+    _notVerified = widget.notVerified && !_sendFailed;
+    if (!_sendFailed && !_notVerified) _countdown.start();
     _initialUid = context.read<AuthRepository>().currentSession?.uid;
   }
 
@@ -110,7 +122,10 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       if (mounted) {
         showAppSnackBar(
           context,
-          message: authErrorMessage(error),
+          message: resend && _isTooManyRequests(error)
+              ? 'Too many requests. Please wait a few minutes before '
+                    'requesting another email.'
+              : authErrorMessage(error),
           isError: true,
         );
       }
@@ -118,6 +133,9 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  static bool _isTooManyRequests(Object error) =>
+      error is FirebaseException && error.code == 'too-many-requests';
 
   @override
   Widget build(BuildContext context) {

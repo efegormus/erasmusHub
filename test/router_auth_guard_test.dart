@@ -9,7 +9,7 @@ import 'support/pump_app.dart';
 const signedIn = AuthSession(
   uid: 'student',
   email: 'student@mit.edu',
-  emailVerified: false,
+  emailVerified: true,
 );
 
 class PendingAuth extends FakeAuthRepository {

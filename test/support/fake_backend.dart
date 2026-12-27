@@ -30,8 +30,15 @@ FirebaseServices fakeServices() => FirebaseServices(
 /// Set [actionError] to exercise a failed action; use [emitSession] for external
 /// auth/verification updates. SDK client Fakes above fail on unexpected use.
 class FakeAuthRepository implements AuthRepository {
-  FakeAuthRepository({AuthSession? initialSession, this.actionError})
-    : currentSession = initialSession;
+  FakeAuthRepository({
+    AuthSession? initialSession,
+    this.actionError,
+    this.signInVerified = true,
+  }) : currentSession = initialSession;
+
+  /// Whether [signIn] returns an account whose e-mail is already verified.
+  /// New accounts from [signUp] always start unverified.
+  bool signInVerified;
 
   final events = StreamController<AuthSession?>.broadcast();
   @override
@@ -72,7 +79,11 @@ class FakeAuthRepository implements AuthRepository {
     lastPassword = password;
     _record('signIn');
     emitSession(
-      AuthSession(uid: 'test-user', email: email.trim(), emailVerified: false),
+      AuthSession(
+        uid: 'test-user',
+        email: email.trim(),
+        emailVerified: signInVerified,
+      ),
     );
   }
 
