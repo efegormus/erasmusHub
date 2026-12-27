@@ -36,6 +36,12 @@ class FakeUniversityRepository implements UniversityRepository {
   final List<({String prefix, String? country})> watchCalls = [];
   final _changes = StreamController<void>.broadcast();
 
+  /// Fails the open watch streams and every new one, like a lost connection.
+  void failWatchers(Object error) {
+    watchError = error;
+    _changes.addError(error);
+  }
+
   List<University> _filter(String prefix, String? country) {
     final p = University.normalizeName(prefix);
     final result = universities
@@ -71,6 +77,7 @@ class FakeUniversityRepository implements UniversityRepository {
       listener.add(_filter(prefix, country));
       final sub = _changes.stream.listen(
         (_) => listener.add(_filter(prefix, country)),
+        onError: listener.addError,
       );
       listener.onCancel = sub.cancel;
     });

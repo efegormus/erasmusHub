@@ -204,22 +204,33 @@ List<Student> returnedAuthors(List<Post> posts) {
 }
 
 /// Stop shared directory listeners at logout and reconnect for the next UID.
+/// An error after the first list is dropped, so that list stays on screen.
 Stream<List<T>> _whileSignedIn<T>(
   SessionProvider session,
   Stream<List<T>> Function() watch,
 ) => Stream.multi((output) {
   StreamSubscription<List<T>>? active;
   String? uid;
+  var hasList = false;
   void refresh() {
     final next = session.session?.uid;
     if (next == uid) return;
     uid = next;
     unawaited(active?.cancel());
     active = null;
+    hasList = false;
     if (uid == null) {
       output.add(<T>[]);
     } else {
-      active = watch().listen(output.add, onError: output.addError);
+      active = watch().listen(
+        (list) {
+          hasList = list.isNotEmpty;
+          output.add(list);
+        },
+        onError: (Object error, StackTrace stack) {
+          if (!hasList) output.addError(error, stack);
+        },
+      );
     }
   }
 
