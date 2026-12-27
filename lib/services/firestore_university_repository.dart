@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/university.dart';
@@ -48,11 +50,15 @@ class FirestoreUniversityRepository implements UniversityRepository {
     return data == null ? null : University.fromMap(data, snap.id);
   }
 
+  /// The transaction needs the server, so without a connection this ends with
+  /// an `unavailable` error or a [TimeoutException] instead of waiting forever.
   @override
   Future<String> createUniversity(
     University university, {
     required String createdBy,
-  }) async {
+  }) => _create(university, createdBy).timeout(const Duration(seconds: 10));
+
+  Future<String> _create(University university, String createdBy) async {
     // Seeded documents keep short IDs (e.g. "vienna"), so first look the name
     // up by name_lower. New documents get an ID derived from the name, so two
     // users adding the same name at the same moment hit the same document: the

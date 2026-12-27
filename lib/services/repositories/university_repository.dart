@@ -15,7 +15,8 @@ abstract interface class UniversityRepository {
   /// Saves a new university and returns its ID. It is always stored as not
   /// approved, with [createdBy] (the signed-in UID) as its creator; the
   /// security rules reject anything else.
-  /// Throws [DuplicateUniversityException] if the name is already taken.
+  /// Throws [DuplicateUniversityException] if the name is already taken. Needs
+  /// the server, so it fails without a connection.
   Future<String> createUniversity(
     University university, {
     required String createdBy,

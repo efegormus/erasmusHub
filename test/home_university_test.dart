@@ -681,6 +681,34 @@ void main() {
     expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
   });
 
+  testWidgets('Add university says when there is no connection', (
+    tester,
+  ) async {
+    final repository = FakeUniversityRepository(_universities);
+    final router = await openScreens(tester, '/', repository: repository);
+    router.push('/add-university');
+    await tester.pumpAndSettle();
+    await fillAddForm(tester, 'University of Graz');
+
+    for (final error in [_offline, TimeoutException('slow')]) {
+      repository.createError = error;
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('No connection. Try again when you are online.'),
+        findsOneWidget,
+      );
+      ScaffoldMessenger.of(tester.element(submit)).clearSnackBars();
+      await tester.pumpAndSettle();
+    }
+
+    // The form stays open and the button works again.
+    repository.createError = null;
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(repository.universities.last.name, 'University of Graz');
+  });
+
   testWidgets('Add university clears errors while the user fixes fields', (
     tester,
   ) async {
