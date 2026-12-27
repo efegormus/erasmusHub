@@ -1,7 +1,18 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import 'core/theme/app_theme.dart';
 import 'services/firebase_services.dart';
+
+FirebaseServices configureFirebase(FirebaseApp app) {
+  final services = FirebaseServices.fromApp(app);
+  services.firestore.settings = const Settings(
+    persistenceEnabled: true,
+    cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+  );
+  return services;
+}
 
 /// Prevents feature screens from accessing Firebase before initialization.
 /// An injectable initializer keeps startup tests independent of native plugins.

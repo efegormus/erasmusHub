@@ -1,3 +1,7 @@
+import 'fake_connectivity_service.dart';
+
+import 'package:erasmus_hub/services/connectivity_service.dart';
+
 import '../fixtures/student_data.dart';
 
 import 'package:erasmus_hub/app.dart';
@@ -36,6 +40,7 @@ Future<GoRouter> pumpApp(
   WidgetTester tester, {
   String path = '/login',
   GoRouter? router,
+  ConnectivityService? connectivityService,
   AuthRepository? authRepository,
   ProfileRepository? profileRepository,
   UniversityRepository? universityRepository,
@@ -69,6 +74,7 @@ Future<GoRouter> pumpApp(
   await tester.pumpWidget(
     AppProviders(
       key: UniqueKey(),
+      connectivityService: connectivityService ?? FakeConnectivityService(),
       matchStudents: kPlaceholderStudents,
       preferencesService: preferencesService ?? FakePreferencesService(),
       linkLauncher: linkLauncher ?? FakeLinkLauncher(),
