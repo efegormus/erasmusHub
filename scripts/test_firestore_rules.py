@@ -83,22 +83,36 @@ class OwnerRulesTest(unittest.TestCase):
                 for path in (profile, experience):
                     self.assert_status(200, 'PATCH', path, token, document('existing'))
 
-    def test_02_members_can_only_read_other_profiles(self):
+    def test_02_members_can_read_but_not_write_other_profiles_and_experiences(self):
         alice, alice_token = self.accounts[0]
         bob, bob_token = self.accounts[1]
         for owner, attacker in ((alice, bob_token), (bob, alice_token), (alice, None)):
             for path in (f'users/{owner}', f'users/{owner}/experiences/erasmus'):
                 for method in ('GET', 'PATCH', 'DELETE'):
                     with self.subTest(owner=owner, method=method, anonymous=attacker is None):
-                        readable = attacker and method == 'GET' and path == f'users/{owner}'
+                        readable = attacker and method == 'GET'
                         self.assert_status(200 if readable else 403, method, path, attacker,
                                            document('intrusion') if method == 'PATCH' else None)
-            self.assert_status(403, 'GET', f'users/{owner}/experiences', attacker)
+            self.assert_status(200 if attacker else 403, 'GET', f'users/{owner}/experiences', attacker)
             self.assert_status(403, 'PATCH', f'users/{owner}/experiences/new',
                                attacker, document('intrusion'))
         # A signed-in user cannot create another user's profile either.
         self.assert_status(403, 'PATCH', 'users/unowned-uid', alice_token, document('fake'))
         self.assert_status(403, 'PATCH', 'users/unowned-uid', None, document('fake'))
+
+    def test_02_signed_in_matches_can_query_all_experiences(self):
+        query = {'structuredQuery': {'from': [
+            {'collectionId': 'experiences', 'allDescendants': True}
+        ]}}
+        for uid, token in self.accounts:
+            status, results = request('POST', BASE + ':runQuery', query, token)
+            self.assertEqual(status, 200)
+            paths = {row['document']['name'] for row in results if 'document' in row}
+            for owner, _ in self.accounts:
+                self.assertTrue(any(p.endswith(f'/users/{owner}/experiences/erasmus')
+                                    for p in paths))
+        status, _ = request('POST', BASE + ':runQuery', query)
+        self.assertEqual(status, 403)
 
     def test_03_only_members_can_list_profiles(self):
         uid, token = self.accounts[0]
@@ -215,7 +229,11 @@ class OwnerRulesTest(unittest.TestCase):
             self.assert_status(200, 'GET', comment, token)
             self.assert_status(200, 'GET', f'{post}/comments', token)
             self.assert_status(403, 'PATCH', comment, token, own_comment)
-            self.assert_status(403, 'DELETE', comment, token)
+        self.assert_status(403, 'DELETE', comment, alice)
+        self.assert_status(403, 'DELETE', comment)
+        self.assert_status(200, 'DELETE', comment, bob)
+        self.assert_status(404, 'GET', comment, alice)
+        self.assert_status(200, 'PATCH', comment, bob, own_comment)
         self.assert_status(403, 'GET', comment)
         self.assert_status(403, 'GET', f'{post}/comments')
         # A non-owner cannot delete the parent + comments, either.
