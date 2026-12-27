@@ -138,7 +138,7 @@ class _StudentProfileContent extends StatelessWidget {
                     : '${normalizeDepartment(profile.major)} · '
                           '${normalizeDepartment(profile.minor)}',
               ),
-              if (exchange != null) ...[
+              if (exchange != null && exchange.hostUniversity.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.md),
                 ProfileInfoRow(
                   label: 'Exchange',
