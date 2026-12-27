@@ -11,18 +11,18 @@ import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/student.dart';
-import '../../models/post.dart';
 import '../../shared/widgets/error_view.dart';
-import '../../models/user_profile.dart';
+import '../../core/utils/post_permissions.dart';
+import '../../core/utils/student_matches.dart';
 import '../../core/utils/text_utils.dart';
 import 'student_card.dart';
 
-/// First option of the department picker: every returned student of the
-/// chosen host university, whatever the department.
+/// First option of the department picker: every student of the chosen
+/// university, whatever the department.
 const kAllDepartments = 'All Departments';
 
-/// Matches (12): students with at least one Returned exchange at the chosen
-/// host university and the same department (wireframe page 13).
+/// Matches (12): students who went to, are going to or study at the chosen
+/// university, from the same department (wireframe page 13).
 class MatchesScreen extends StatefulWidget {
   const MatchesScreen({super.key});
 
@@ -34,54 +34,42 @@ class _MatchesScreenState extends State<MatchesScreen> {
   String? _selectedUniversity;
   String? _selectedDepartment;
 
-  void _showContact(String label, String value) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$label: $value')));
-  }
-
   @override
   Widget build(BuildContext context) {
-    final directory = context.watch<List<Student>?>();
+    final snapshot = context.watch<AsyncSnapshot<List<Student>>>();
     final hosts = context.watch<List<University>?>();
     final uid = context.watch<SessionProvider>().session?.uid;
     final major = normalizeDepartment(
       context.watch<ProfileProvider>().profile?.major ?? '',
     );
-    if (directory == null &&
-        context.watch<AsyncSnapshot<List<Post>>>().hasError) {
+    if (snapshot.hasError) {
       return const Scaffold(body: ErrorView(title: 'Could not load matches'));
     }
+    final directory = snapshot.data;
     if (directory == null || hosts == null) {
       return const Scaffold(body: LoadingView());
     }
-    final universities = {
-      for (final u in hosts) u.name,
-      for (final s in directory) s.hostUniversity,
-    }.toList()..sort();
+    final universities = _universityNames(hosts, directory);
     final departmentNames = {
-      if (major.isNotEmpty) major,
+      major,
       for (final s in directory) normalizeDepartment(s.department),
-    }.toList()..sort();
+    }.where((name) => name.isNotEmpty).toList()..sort();
     final departments = [kAllDepartments, ...departmentNames];
     final university = universities.contains(_selectedUniversity)
-        ? _selectedUniversity!
-        : directory.firstOrNull?.hostUniversity ?? universities.firstOrNull;
+        ? _selectedUniversity
+        : _firstHost(directory, universities, uid) ?? universities.firstOrNull;
     final department = departments.contains(_selectedDepartment)
         ? _selectedDepartment!
         : major.isNotEmpty
         ? major
         : kAllDepartments;
     final allDepartments = department == kAllDepartments;
-    final students = directory
-        .where(
-          (s) =>
-              s.id != uid &&
-              s.status == ExchangeStatus.returned &&
-              s.hostUniversity == university &&
-              (allDepartments || normalizeDepartment(s.department) == department),
-        )
-        .toList();
+    final matches = matchesFor(
+      directory,
+      university: university ?? '',
+      ownUid: uid,
+      department: allDepartments ? null : department,
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('Matches')),
       body: SafeArea(
@@ -95,7 +83,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                   children: [
                     if (university != null)
                       _picker(
-                        label: 'Host university',
+                        label: 'University',
                         value: university,
                         options: universities,
                         onChanged: (v) =>
@@ -112,7 +100,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                 ),
               ),
             ),
-            if (students.isEmpty)
+            if (matches.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: Padding(
@@ -128,8 +116,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
                       const SizedBox(height: AppSpacing.sm),
                       Text(
                         allDepartments
-                            ? 'No returned students from this university yet.'
-                            : 'No returned students from this university and '
+                            ? 'No students from this university yet.'
+                            : 'No students from this university and '
                                   'department yet.',
                         style: AppTextStyles.body.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -149,42 +137,57 @@ class _MatchesScreenState extends State<MatchesScreen> {
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                 sliver: SliverList.separated(
-                  itemCount: students.length,
+                  itemCount: matches.length,
                   separatorBuilder: (_, _) =>
                       const SizedBox(height: AppSpacing.sm),
                   itemBuilder: (context, i) => Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 560),
                       child: StudentCard(
-                        student: students[i],
-                        onContact: _showContact,
+                        student: matches[i].student,
+                        label: matches[i].label,
                         onTap: () => context.push(
-                          AppRoutes.student(students[i].id),
-                          extra: students[i],
+                          AppRoutes.student(matches[i].student.id),
+                          extra: matches[i].student,
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-              if (students.any((s) => s.hasContacts))
-                SliverPadding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  sliver: SliverToBoxAdapter(
-                    child: Text(
-                      'Contact links are visible to signed-in students only.',
-                      style: AppTextStyles.label.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                  ),
-                ),
             ],
           ],
         ),
       ),
     );
+  }
+
+  /// Names in the list, the profiles and the exchanges can differ in Turkish
+  /// letters, so every university is offered once, preferably as in the list.
+  List<String> _universityNames(
+    List<University> listed,
+    List<Student> students,
+  ) {
+    final names = <String, String>{};
+    for (final name in [
+      for (final u in listed) u.name,
+      for (final s in students) s.hostUniversity,
+      for (final s in students) s.homeUniversity,
+    ]) {
+      final key = normalizeUniversityName(name);
+      if (key.isNotEmpty) names.putIfAbsent(key, () => name);
+    }
+    return names.values.toList()..sort();
+  }
+
+  /// The host university of the first other student, as written in [names].
+  String? _firstHost(List<Student> students, List<String> names, String? uid) {
+    for (final student in students) {
+      final host = normalizeUniversityName(student.hostUniversity);
+      if (student.id == uid || host.isEmpty) continue;
+      return names.firstWhere((n) => normalizeUniversityName(n) == host);
+    }
+    return null;
   }
 
   Widget _picker({

@@ -8,6 +8,7 @@ import 'package:erasmus_hub/core/router/app_router.dart';
 import 'package:erasmus_hub/providers/app_providers.dart';
 import 'package:erasmus_hub/services/firebase_services.dart';
 import 'package:erasmus_hub/services/repositories/auth_repository.dart';
+import 'package:erasmus_hub/services/repositories/match_repository.dart';
 import 'package:erasmus_hub/services/repositories/place_repository.dart';
 import 'package:erasmus_hub/services/repositories/post_repository.dart';
 import 'package:erasmus_hub/services/repositories/profile_repository.dart';
@@ -41,6 +42,7 @@ Future<GoRouter> pumpApp(
   UniversityRepository? universityRepository,
   PostRepository? postRepository,
   PlaceRepository? placeRepository,
+  MatchRepository? matchRepository,
   FirebaseServices? services,
   bool settle = true,
   PreferencesService? preferencesService,
@@ -69,7 +71,9 @@ Future<GoRouter> pumpApp(
   await tester.pumpWidget(
     AppProviders(
       key: UniqueKey(),
-      matchStudents: kPlaceholderStudents,
+      // Matches lists the placeholder students unless a test supplies its own.
+      matchStudents: matchRepository == null ? kPlaceholderStudents : null,
+      matchRepository: matchRepository,
       preferencesService: preferencesService ?? FakePreferencesService(),
       linkLauncher: linkLauncher ?? FakeLinkLauncher(),
       services: services ?? fakeServices(),
