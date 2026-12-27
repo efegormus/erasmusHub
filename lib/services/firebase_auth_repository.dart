@@ -1,10 +1,13 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'repositories/auth_repository.dart';
 
 /// Firebase failures propagate to the caller for feature-specific error mapping.
 class FirebaseAuthRepository implements AuthRepository {
-  const FirebaseAuthRepository(this._auth);
+  const FirebaseAuthRepository(this._auth, {this.waitForPendingWrites});
+  final Future<void> Function()? waitForPendingWrites;
   final FirebaseAuth _auth;
 
   static AuthSession? _session(User? user) => user == null
@@ -38,7 +41,15 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() async {
+    // Clearing persistence would discard queued offline edits.
+    try {
+      await waitForPendingWrites?.call().timeout(const Duration(seconds: 4));
+    } on TimeoutException {
+      throw FirebaseAuthException(code: 'network-request-failed');
+    }
+    await _auth.signOut();
+  }
 
   @override
   Future<void> sendPasswordReset(String email) =>

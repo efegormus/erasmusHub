@@ -85,7 +85,12 @@ class AppProviders extends StatelessWidget {
       Provider<FirebaseAuth>.value(value: services.auth),
       Provider<FirebaseFirestore>.value(value: services.firestore),
       Provider<AuthRepository>(
-        create: (_) => authRepository ?? FirebaseAuthRepository(services.auth),
+        create: (_) =>
+            authRepository ??
+            FirebaseAuthRepository(
+              services.auth,
+              waitForPendingWrites: services.firestore.waitForPendingWrites,
+            ),
       ),
       ChangeNotifierProvider<SessionProvider>(
         create: (context) => SessionProvider(context.read<AuthRepository>()),
