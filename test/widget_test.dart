@@ -114,6 +114,15 @@ void main() {
     },
   );
 
+  testWidgets('An unknown link can be replaced with Home', (tester) async {
+    final router = await pumpApp(tester, path: '/missing');
+    expect(find.text('This link is not available.'), findsOneWidget);
+    await tester.tap(find.text('Go to Home'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.home);
+    expect(router.canPop(), isFalse);
+  });
+
   const routes = {
     '/login': 'ErasmusHub',
     '/forgot-password': 'Forgot password',

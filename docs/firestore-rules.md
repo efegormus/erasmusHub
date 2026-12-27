@@ -3,10 +3,10 @@
 | Path | Read | Create | Update | Delete |
 | --- | --- | --- | --- | --- |
 | `users/{uid}` | Signed in, including list | Owner | Owner | Owner |
-| `users/{uid}/experiences/{id}` | Owner | Owner | Owner | Owner |
+| `users/{uid}/experiences/{id}` | Signed in, including collection group queries | Owner | Owner | Owner |
 | `universities/{id}` | Everyone (the sign-up home university list loads before the account exists) | Signed in, pending approval | Denied | Denied |
 | `posts/{postId}` | Signed in | Own author ID | Author, known fields only | Author |
-| `posts/{postId}/comments/{id}` | Signed in | Own author ID, existing post | Denied | Post owner with parent deletion |
+| `posts/{postId}/comments/{id}` | Signed in | Own author ID, existing post | Denied | Comment author or post owner with parent deletion |
 | `reports/{id}` | Denied | Own reporter ID | Denied | Denied |
 | `places/{placeId}` | Signed in | Own owner ID, with the creator's review in the same batch | Owner (details only); anyone for `ratingCount`/`ratingTotal` together with their own review | Owner |
 | `places/{placeId}/reviews/{uid}` | Signed in | Own UID and author ID, place numbers move by this rating | Reviewer, place numbers move by the change | Reviewer (place numbers move back) or place owner with parent deletion |
