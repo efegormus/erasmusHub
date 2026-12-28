@@ -13,6 +13,13 @@ abstract interface class PlaceRepository {
   /// Deletes the place and all of its reviews.
   Future<void> deletePlace(String id);
 
+  /// Removes everything [uid] added: their places (with all reviews on
+  /// them) and their reviews on other people's places, taking each review
+  /// out of that place's rating. Used when an account is deleted. It reads
+  /// from the server, so it needs a connection and fails instead of working
+  /// from a partial cache.
+  Future<void> deleteUserContent(String uid);
+
   /// Reviews of one place, newest first.
   Stream<List<PlaceReview>> watchReviews(String placeId);
 

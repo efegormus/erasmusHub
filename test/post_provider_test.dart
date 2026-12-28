@@ -37,6 +37,9 @@ class _FakePostRepository implements PostRepository {
   Future<void> deletePost(String id) async => deletedId = id;
 
   @override
+  Future<void> deleteUserContent(String uid) async {}
+
+  @override
   Future<void> addComment(String postId, Comment comment) async =>
       addedComment = (postId, comment);
 

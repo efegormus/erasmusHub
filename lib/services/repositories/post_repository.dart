@@ -15,6 +15,12 @@ abstract interface class PostRepository {
   /// fields change; authorId, universityId and createdAt stay as they are.
   Future<void> updatePost(Post post);
   Future<void> deletePost(String id);
+
+  /// Removes everything [uid] wrote: their posts (with all of the comments
+  /// under them) and their comments under other people's posts. Used when
+  /// an account is deleted. It reads from the server, so it needs a
+  /// connection and fails instead of working from a partial cache.
+  Future<void> deleteUserContent(String uid);
   Future<void> addComment(String postId, Comment comment);
 
   /// Saves a report about [postId] for moderators to review. [comment] is

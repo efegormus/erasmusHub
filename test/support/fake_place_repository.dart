@@ -143,6 +143,18 @@ class FakePlaceRepository implements PlaceRepository {
   }
 
   @override
+  Future<void> deleteUserContent(String uid) async {
+    _check();
+    final owned = places.where((p) => p.ownerId == uid).map((p) => p.id);
+    for (final id in owned.toList()) {
+      await deletePlace(id);
+    }
+    for (final id in places.map((p) => p.id).toList()) {
+      await deleteReview(id, uid);
+    }
+  }
+
+  @override
   Future<void> saveReview(String placeId, PlaceReview review) async {
     _check();
     final index = _index(placeId);

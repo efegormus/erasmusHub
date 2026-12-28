@@ -116,6 +116,36 @@ class FakePostRepository implements PostRepository {
     _changes.add(null);
   }
 
+  /// Removes the user's posts and the user's comments under other posts, like
+  /// the Firestore cleanup used when an account is deleted.
+  @override
+  Future<void> deleteUserContent(String uid) async {
+    _check();
+    posts.removeWhere((p) => p.authorId == uid);
+    for (var i = 0; i < posts.length; i++) {
+      final old = posts[i];
+      if (!old.comments.any((c) => c.authorId == uid)) continue;
+      posts[i] = Post(
+        id: old.id,
+        universityId: old.universityId,
+        universityName: old.universityName,
+        title: old.title,
+        author: old.author,
+        authorId: old.authorId,
+        showInMatches: old.showInMatches,
+        term: old.term,
+        major: old.major,
+        program: old.program,
+        courses: old.courses,
+        ratings: old.ratings,
+        tip: old.tip,
+        createdAt: old.createdAt,
+        comments: old.comments.where((c) => c.authorId != uid).toList(),
+      );
+    }
+    _changes.add(null);
+  }
+
   /// Replaces the post with a copy, so shared placeholder posts stay as
   /// they were for other tests.
   @override

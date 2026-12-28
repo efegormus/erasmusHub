@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -9,7 +12,11 @@ import '../../core/utils/link_utils.dart';
 import '../../core/utils/validators.dart';
 import '../../models/exchange_experience.dart';
 import '../../providers/profile_provider.dart';
+import '../../services/account_deletion_service.dart';
 import '../../services/repositories/auth_repository.dart';
+import '../../services/repositories/place_repository.dart';
+import '../../services/repositories/post_repository.dart';
+import '../../services/repositories/profile_repository.dart';
 import '../auth/auth_error_messages.dart';
 import '../posts/add_exchange_screen.dart';
 import 'widgets/experience_card.dart';
@@ -176,7 +183,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       builder: (context) => const _DeleteAccountDialog(),
     );
     if (password == null || !mounted) return;
-    final auth = context.read<AuthRepository>();
+    final service = AccountDeletionService(
+      auth: context.read<AuthRepository>(),
+      profiles: context.read<ProfileRepository>(),
+      posts: context.read<PostRepository>(),
+      places: context.read<PlaceRepository>(),
+    );
     final profiles = context.read<ProfileProvider>();
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
@@ -193,18 +205,31 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
     setState(() => _deleting = true);
     try {
-      // Data first, while the user is still signed in; the Auth account last.
-      await auth.reauthenticate(password);
-      await profiles.deleteProfile(uid);
-      await auth.deleteAccount();
+      // Password check, then the user's data, then the Auth account last.
+      await service.deleteAccount(uid: uid, password: password);
     } catch (error) {
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(authErrorMessage(error))));
+        ..showSnackBar(SnackBar(content: Text(_deletionMessage(error))));
       if (mounted) setState(() => _deleting = false);
       return;
     }
     router.go(AppRoutes.login);
+  }
+
+  /// Data problems get their own message; password and Auth problems use the
+  /// shared sign-in messages.
+  String _deletionMessage(Object error) {
+    if (error is! AccountDataException) return authErrorMessage(error);
+    final cause = error.cause;
+    final offline =
+        cause is TimeoutException ||
+        (cause is FirebaseException &&
+            (cause.code == 'unavailable' ||
+                cause.code == 'network-request-failed'));
+    return offline
+        ? 'No connection. Try again when you are online.'
+        : 'Could not delete all your data. Please try again.';
   }
 
   @override

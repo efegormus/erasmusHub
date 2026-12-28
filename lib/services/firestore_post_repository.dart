@@ -129,6 +129,36 @@ class FirestorePostRepository implements PostRepository {
     await batch.commit();
   }
 
+  /// Deletes the user's posts and then the user's comments under every other
+  /// post. A comment can only be found through its post, so the second part
+  /// asks each remaining post for the comments written by [uid].
+  @override
+  Future<void> deleteUserContent(String uid) async {
+    const server = GetOptions(source: Source.server);
+    final own = await _posts.where('authorId', isEqualTo: uid).get(server);
+    for (final doc in own.docs) {
+      await deletePost(doc.id);
+    }
+    final others = await _posts.get(server);
+    for (final post in others.docs) {
+      final mine = await _comments(
+        post.id,
+      ).where('authorId', isEqualTo: uid).get(server);
+      await _deleteAll(mine.docs.map((doc) => doc.reference).toList());
+    }
+  }
+
+  /// A batch holds at most 500 writes, so long lists go in parts.
+  Future<void> _deleteAll(List<DocumentReference<Map<String, dynamic>>> refs) async {
+    for (var start = 0; start < refs.length; start += 400) {
+      final batch = _db.batch();
+      for (final ref in refs.skip(start).take(400)) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
+  }
+
   /// Firestore picks the comment id; comment.id is ignored.
   @override
   Future<void> addComment(String postId, Comment comment) =>

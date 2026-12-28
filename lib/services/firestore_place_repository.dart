@@ -72,6 +72,23 @@ class FirestorePlaceRepository implements PlaceRepository {
     await batch.commit();
   }
 
+  /// Deletes the user's own places first, then goes through the remaining
+  /// places and removes the user's review where there is one. Every review
+  /// goes through [deleteReview], so the place's rating stays correct.
+  @override
+  Future<void> deleteUserContent(String uid) async {
+    const server = GetOptions(source: Source.server);
+    final own = await _places.where('ownerId', isEqualTo: uid).get(server);
+    for (final doc in own.docs) {
+      await deletePlace(doc.id);
+    }
+    final others = await _places.get(server);
+    for (final place in others.docs) {
+      final review = await _reviews(place.id).doc(uid).get(server);
+      if (review.exists) await deleteReview(place.id, uid);
+    }
+  }
+
   @override
   Stream<List<PlaceReview>> watchReviews(String placeId) => _reviews(placeId)
       .snapshots()
