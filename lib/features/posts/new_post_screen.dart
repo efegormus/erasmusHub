@@ -125,7 +125,6 @@ class _NewPostScreenState extends State<NewPostScreen> {
   String? _term;
   ExchangeProgram _program = ExchangeProgram.erasmus;
   final Map<RatingCategory, int> _ratings = {};
-  bool _showInMatches = false;
   bool _isPublishing = false;
 
   /// Starts the form with the values of [post] for editing.
@@ -139,7 +138,6 @@ class _NewPostScreenState extends State<NewPostScreen> {
       ..addAll(post.ratings);
     _courses.text = post.courses.join(', ');
     _tips.text = post.tip;
-    _showInMatches = post.showInMatches;
   }
 
   @override
@@ -194,7 +192,6 @@ class _NewPostScreenState extends State<NewPostScreen> {
       title: _titleFor(university.name, tip),
       author: profile?.name ?? '',
       authorId: uid,
-      showInMatches: _showInMatches,
       term: _term!,
       major: profile?.major ?? '',
       program: _program,
@@ -251,7 +248,7 @@ class _NewPostScreenState extends State<NewPostScreen> {
       title: tip == old.tip ? old.title : _titleFor(old.universityName, tip),
       author: old.author,
       authorId: old.authorId,
-      showInMatches: _showInMatches,
+      showInMatches: old.showInMatches,
       term: _term!,
       major: old.major,
       program: _program,
@@ -487,18 +484,6 @@ class _NewPostScreenState extends State<NewPostScreen> {
                   maxLines: 4,
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text(
-                    'I have returned and want to appear in Matches',
-                  ),
-                  subtitle: const Text(
-                    'Use my name, major, university and term from this post.',
-                  ),
-                  value: _showInMatches,
-                  onChanged: (value) =>
-                      setState(() => _showInMatches = value == true),
-                ),
                 FilledButton(
                   onPressed: _isPublishing
                       ? null
