@@ -46,6 +46,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   void didUpdateWidget(PostDetailScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.postId != widget.postId) {
+      _loaded = null;
       _post = context.read<PostProvider>().watchPost(widget.postId);
     }
   }

@@ -86,7 +86,8 @@ class _MyPostsScreenState extends State<MyPostsScreen> {
             constraints: const BoxConstraints(maxWidth: 480),
             child: provider.isLoading
                 ? const LoadingView()
-                : provider.error != null
+                // Posts that were already loaded stay on screen.
+                : provider.error != null && posts.isEmpty
                 ? ErrorView(
                     title: "Could not load your posts",
                     onRetry: provider.retry,
