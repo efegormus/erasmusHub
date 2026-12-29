@@ -203,6 +203,11 @@ class _MatchesScreenState extends State<MatchesScreen> {
       DropdownButtonFormField<String>(
         initialValue: value,
         isExpanded: true,
+        // The closed field has one line; show that a long name continues.
+        selectedItemBuilder: (context) => [
+          for (final option in options)
+            Text(option, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ],
         decoration: InputDecoration(
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         ),

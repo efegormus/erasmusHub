@@ -257,6 +257,11 @@ class _Filters extends StatelessWidget {
             key: ValueKey(city),
             initialValue: city,
             isExpanded: true,
+            // The closed field has one line; show that a long name continues.
+            selectedItemBuilder: (context) => [
+              for (final c in cities)
+                Text(c, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ],
             decoration: InputDecoration(
               labelText: 'City',
               border: OutlineInputBorder(
