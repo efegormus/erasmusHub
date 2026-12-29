@@ -21,6 +21,7 @@ import '../../providers/profile_provider.dart';
 import '../../providers/session_provider.dart';
 import '../../shared/widgets/app_snack_bar.dart';
 import '../../shared/widgets/app_text_field.dart';
+import 'post_error_message.dart';
 import 'widgets/confirmation_dialog.dart';
 import 'widgets/form_widgets.dart';
 import 'widgets/rating_row.dart';
@@ -202,12 +203,15 @@ class _NewPostScreenState extends State<NewPostScreen> {
     setState(() => _isPublishing = true);
     try {
       await posts.createPost(post);
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() => _isPublishing = false);
       showAppSnackBar(
         context,
-        message: 'Could not publish your post. Please try again.',
+        message: postErrorMessage(
+          error,
+          'Could not publish your post. Please try again.',
+        ),
         isError: true,
       );
       return;
@@ -260,12 +264,15 @@ class _NewPostScreenState extends State<NewPostScreen> {
     setState(() => _isPublishing = true);
     try {
       await posts.updatePost(updated);
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() => _isPublishing = false);
       showAppSnackBar(
         context,
-        message: 'Could not save your changes. Please try again.',
+        message: postErrorMessage(
+          error,
+          'Could not save your changes. Please try again.',
+        ),
         isError: true,
       );
       return;

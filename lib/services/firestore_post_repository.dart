@@ -18,6 +18,12 @@ class FirestorePostRepository implements PostRepository {
   CollectionReference<Map<String, dynamic>> _comments(String postId) =>
       _posts.doc(postId).collection('comments');
 
+  /// Without a connection Firestore saves a write on the device at once and
+  /// sends it later, but its future only ends when the server answers. After
+  /// four seconds the write counts as saved, so no screen waits forever.
+  static Future<void> _saved(Future<void> write) =>
+      write.timeout(const Duration(seconds: 4), onTimeout: () {});
+
   @override
   Stream<List<Post>> watchPosts({String? universityId, String? authorId}) {
     Query<Map<String, dynamic>> query = _posts;
@@ -94,39 +100,48 @@ class FirestorePostRepository implements PostRepository {
   @override
   Future<String> createPost(Post post) async {
     final doc = _posts.doc();
-    await doc.set({
-      ...post.toMap(),
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+    await _saved(
+      doc.set({...post.toMap(), 'createdAt': FieldValue.serverTimestamp()}),
+    );
     return doc.id;
   }
 
   /// Updates only the fields the author may edit. authorId, universityId and
   /// createdAt are left out, so the rules can check they did not change.
   @override
-  Future<void> updatePost(Post post) => _posts.doc(post.id).update({
-    'title': post.title,
-    'term': post.term,
-    'program': post.program.name,
-    'major': post.major,
-    'courses': post.courses,
-    'ratings': <String, num>{
-      for (final entry in post.ratings.entries) entry.key.name: entry.value,
-    },
-    'tip': post.tip,
-    'showInMatches': post.showInMatches,
-  });
+  Future<void> updatePost(Post post) => _saved(
+    _posts.doc(post.id).update({
+      'title': post.title,
+      'term': post.term,
+      'program': post.program.name,
+      'major': post.major,
+      'courses': post.courses,
+      'ratings': <String, num>{
+        for (final entry in post.ratings.entries) entry.key.name: entry.value,
+      },
+      'tip': post.tip,
+      'showInMatches': post.showInMatches,
+    }),
+  );
 
-  /// Deletes the post together with its comments in one batch.
+  /// Deletes the post together with its comments. The comments are read first,
+  /// which needs a connection; without one this fails and nothing is deleted.
   @override
-  Future<void> deletePost(String id) async {
-    final comments = await _comments(id).get();
+  Future<void> deletePost(String id) async =>
+      _saved((await _deleteBatch(id)).commit());
+
+  /// One batch with the post and all of its comments. They are read from the
+  /// server, because the device may not have every comment.
+  Future<WriteBatch> _deleteBatch(String id) async {
+    final comments = await _comments(id)
+        .get(const GetOptions(source: Source.server))
+        .timeout(const Duration(seconds: 10));
     final batch = _db.batch();
     for (final doc in comments.docs) {
       batch.delete(doc.reference);
     }
     batch.delete(_posts.doc(id));
-    await batch.commit();
+    return batch;
   }
 
   /// Deletes the user's posts and then the user's comments under every other
@@ -137,7 +152,8 @@ class FirestorePostRepository implements PostRepository {
     const server = GetOptions(source: Source.server);
     final own = await _posts.where('authorId', isEqualTo: uid).get(server);
     for (final doc in own.docs) {
-      await deletePost(doc.id);
+      // Waits for the server: the account is deleted right after this.
+      await (await _deleteBatch(doc.id)).commit();
     }
     final others = await _posts.get(server);
     for (final post in others.docs) {
@@ -161,11 +177,11 @@ class FirestorePostRepository implements PostRepository {
 
   /// Firestore picks the comment id; comment.id is ignored.
   @override
-  Future<void> addComment(String postId, Comment comment) =>
-      _comments(postId).add({
-        ...comment.toMap(),
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+  Future<void> addComment(String postId, Comment comment) => _saved(
+    _comments(postId)
+        .doc()
+        .set({...comment.toMap(), 'createdAt': FieldValue.serverTimestamp()}),
+  );
 
   /// Counts posts/{postId}/comments on the server without downloading the
   /// comments themselves.
@@ -186,12 +202,14 @@ class FirestorePostRepository implements PostRepository {
     String? comment,
   }) {
     final text = comment?.trim() ?? '';
-    return _db.collection('reports').add({
-      'postId': postId,
-      'reporterId': reporterId,
-      'reason': reason,
-      if (text.isNotEmpty) 'comment': text,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+    return _saved(
+      _db.collection('reports').doc().set({
+        'postId': postId,
+        'reporterId': reporterId,
+        'reason': reason,
+        if (text.isNotEmpty) 'comment': text,
+        'createdAt': FieldValue.serverTimestamp(),
+      }),
+    );
   }
 }

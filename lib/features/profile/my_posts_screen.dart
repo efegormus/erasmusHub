@@ -11,14 +11,23 @@ import '../../shared/widgets/loading_view.dart';
 import '../../shared/widgets/error_view.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
+import '../posts/post_error_message.dart';
 
 /// Shows posts created by the currently signed-in profile, each with edit
 /// and delete buttons.
-class MyPostsScreen extends StatelessWidget {
+class MyPostsScreen extends StatefulWidget {
   const MyPostsScreen({super.key});
 
+  @override
+  State<MyPostsScreen> createState() => _MyPostsScreenState();
+}
+
+class _MyPostsScreenState extends State<MyPostsScreen> {
+  /// Posts being deleted; their delete buttons are disabled.
+  final _deleting = <String>{};
+
   /// Asks first, then deletes the post with its comments.
-  Future<void> _delete(BuildContext context, Post post) async {
+  Future<void> _delete(Post post) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -41,22 +50,26 @@ class MyPostsScreen extends StatelessWidget {
         ],
       ),
     );
-    if (confirmed != true || !context.mounted) return;
+    if (confirmed != true || !mounted) return;
+    setState(() => _deleting.add(post.id));
     try {
       await context.read<PostProvider>().deletePost(post.id);
-    } catch (_) {
-      if (context.mounted) {
+    } catch (error) {
+      if (mounted) {
         showAppSnackBar(
           context,
-          message: 'Could not delete your post. Please try again.',
+          message: postErrorMessage(
+            error,
+            'Could not delete your post. Please try again.',
+          ),
           isError: true,
         );
       }
       return;
+    } finally {
+      if (mounted) setState(() => _deleting.remove(post.id));
     }
-    if (context.mounted) {
-      showAppSnackBar(context, message: 'Post deleted.');
-    }
+    if (mounted) showAppSnackBar(context, message: 'Post deleted.');
   }
 
   @override
@@ -112,7 +125,9 @@ class MyPostsScreen extends StatelessWidget {
                               IconButton(
                                 tooltip: 'Delete post',
                                 icon: const Icon(Icons.delete_outline),
-                                onPressed: () => _delete(context, post),
+                                onPressed: _deleting.contains(post.id)
+                                    ? null
+                                    : () => _delete(post),
                               ),
                             ],
                           ),
