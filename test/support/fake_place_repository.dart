@@ -58,6 +58,10 @@ class FakePlaceRepository implements PlaceRepository {
   /// Set to keep watchPlaces loading forever (loading state tests).
   bool neverEmit = false;
   final _changes = StreamController<void>.broadcast(sync: true);
+
+  /// Makes every open stream fail, like a Firestore listener that breaks
+  /// after its first list.
+  void failStreams(Object error) => _changes.addError(error);
   var _nextId = 0;
 
   @override
@@ -71,7 +75,10 @@ class FakePlaceRepository implements PlaceRepository {
         }
         List<Place> read() => places.where((p) => p.city == city).toList();
         listener.add(read());
-        final sub = _changes.stream.listen((_) => listener.add(read()));
+        final sub = _changes.stream.listen(
+          (_) => listener.add(read()),
+          onError: listener.addError,
+        );
         listener.onCancel = sub.cancel;
       });
 
@@ -80,7 +87,10 @@ class FakePlaceRepository implements PlaceRepository {
       Stream.multi((listener) {
         List<PlaceReview> read() => List.of(reviews[placeId] ?? const []);
         listener.add(read());
-        final sub = _changes.stream.listen((_) => listener.add(read()));
+        final sub = _changes.stream.listen(
+          (_) => listener.add(read()),
+          onError: listener.addError,
+        );
         listener.onCancel = sub.cancel;
       });
 

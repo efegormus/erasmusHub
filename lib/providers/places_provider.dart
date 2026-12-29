@@ -301,7 +301,9 @@ class PlacesProvider extends ChangeNotifier {
               _notify();
             },
             onError: (Object error, StackTrace stack) {
-              _error = error;
+              // Keep a list that is already on screen when a later read
+              // fails, for example because the connection was lost.
+              if (_places.isEmpty) _error = error;
               _isLoading = false;
               _notify();
             },
