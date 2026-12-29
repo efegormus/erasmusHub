@@ -205,6 +205,7 @@ Post fakePost(
   String id,
   String universityId, {
   String title = 'A post',
+  String? authorId,
   Map<RatingCategory, int> ratings = const {},
 }) => Post(
   id: id,
@@ -212,6 +213,7 @@ Post fakePost(
   universityName: universityId,
   title: title,
   author: 'Tester',
+  authorId: authorId,
   term: 'Fall 2025',
   major: 'CS',
   program: ExchangeProgram.erasmus,

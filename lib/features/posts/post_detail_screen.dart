@@ -33,6 +33,10 @@ class PostDetailScreen extends StatefulWidget {
 class _PostDetailScreenState extends State<PostDetailScreen> {
   final _commentController = TextEditingController();
   late Stream<Post?> _post;
+
+  /// The last version that was read; it stays on screen when a later read
+  /// fails, e.g. without a connection.
+  Post? _loaded;
   bool _isSending = false;
   bool _isReporting = false;
 
@@ -46,6 +50,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   void didUpdateWidget(PostDetailScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.postId != widget.postId) {
+      _loaded = null;
       _post = context.read<PostProvider>().watchPost(widget.postId);
     }
   }
@@ -172,7 +177,10 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   Widget _buildStream(String? uid) => StreamBuilder<Post?>(
     stream: _post,
     builder: (context, snapshot) {
+      if (snapshot.hasData) _loaded = snapshot.data;
+      final loaded = _loaded;
       if (snapshot.hasError) {
+        if (loaded != null) return _buildPost(loaded, uid);
         return _message(
           ErrorView(
             title: 'Could not load this post',
