@@ -24,6 +24,7 @@ import '../../features/auth/verify_email_screen.dart';
 import '../../shared/widgets/empty_view.dart';
 import '../../shared/widgets/app_shell.dart';
 import 'app_routes.dart';
+import 'last_tab_keeper.dart';
 import '../../providers/session_provider.dart';
 import '../../shared/widgets/loading_view.dart';
 
@@ -203,7 +204,13 @@ GoRouter createAppRouter({
       ),
     ),
     StatefulShellRoute.indexedStack(
-      builder: (context, state, shell) => AppShell(navigationShell: shell),
+      builder: (context, state, shell) => LastTabKeeper(
+        navigationShell: shell,
+        // Only opening the app on Home continues on the saved tab; a link to
+        // another page is left alone.
+        restore: state.uri.path == AppRoutes.home,
+        child: AppShell(navigationShell: shell),
+      ),
       branches: [
         StatefulShellBranch(
           routes: [
