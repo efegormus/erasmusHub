@@ -104,11 +104,14 @@ class PlacesScreen extends StatelessWidget {
     if (hosts == null) {
       return const Scaffold(body: LoadingView(message: 'Loading places…'));
     }
-    final cities = {
+    final hostCities = {
       for (final u in hosts)
         if (u.city.isNotEmpty) u.city,
-      ?provider.city,
-    }.toList()..sort();
+    };
+    // Without a host list (it could not be loaded) keep the saved city.
+    final cities = hostCities.isEmpty
+        ? [?provider.city]
+        : (hostCities.toList()..sort());
     if (cities.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: const Text('Places')),
@@ -119,11 +122,15 @@ class PlacesScreen extends StatelessWidget {
       );
     }
     final city = provider.city;
-    if (city == null) {
-      // First visit: start with the first city once this frame is built.
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => provider.setCity(cities.first),
-      );
+    if (city == null || !cities.contains(city)) {
+      // First visit, or the saved city no longer exists: start with the
+      // first city once this frame is built. Wait for the saved filter first,
+      // so it is not replaced before it has been read.
+      if (provider.isFilterRestored) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => provider.setCity(cities.first),
+        );
+      }
       return const Scaffold(body: LoadingView(message: 'Loading places…'));
     }
     final visible = provider.visiblePlaces;

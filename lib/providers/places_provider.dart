@@ -47,6 +47,10 @@ class PlacesProvider extends ChangeNotifier {
   Object? _error;
   bool _disposed = false;
 
+  /// True once the saved city and category have been read. Until then [city]
+  /// is null even when a city was saved.
+  bool get isFilterRestored => _filterRestored;
+
   String? get city => _city;
 
   /// Null means "All".
