@@ -14,6 +14,7 @@ import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/app_snack_bar.dart';
 import '../../shared/widgets/error_view.dart';
 import '../../shared/widgets/loading_view.dart';
+import 'post_error_message.dart';
 import 'widgets/comment_tile.dart';
 import 'widgets/rating_row.dart';
 import 'widgets/report_dialog.dart';
@@ -33,6 +34,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   final _commentController = TextEditingController();
   late Stream<Post?> _post;
   bool _isSending = false;
+  bool _isReporting = false;
 
   @override
   void initState() {
@@ -86,12 +88,15 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
           text: text,
         ),
       );
-      _commentController.clear();
-    } catch (_) {
+      if (mounted) _commentController.clear();
+    } catch (error) {
       if (mounted) {
         showAppSnackBar(
           context,
-          message: 'Could not send your comment. Please try again.',
+          message: postErrorMessage(
+            error,
+            'Could not send your comment. Please try again.',
+          ),
           isError: true,
         );
       }
@@ -112,6 +117,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       );
       return;
     }
+    setState(() => _isReporting = true);
     try {
       await context.read<PostProvider>().reportPost(
         postId: widget.postId,
@@ -119,15 +125,20 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
         reason: report.reason,
         comment: report.comment.isEmpty ? null : report.comment,
       );
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         showAppSnackBar(
           context,
-          message: 'Could not send your report. Please try again.',
+          message: postErrorMessage(
+            error,
+            'Could not send your report. Please try again.',
+          ),
           isError: true,
         );
       }
       return;
+    } finally {
+      if (mounted) setState(() => _isReporting = false);
     }
     if (!mounted) return;
     showAppSnackBar(
@@ -198,6 +209,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
             ),
           PopupMenuButton<String>(
             tooltip: 'More options',
+            enabled: !_isReporting,
             onSelected: (_) => _report(),
             itemBuilder: (context) => const [
               PopupMenuItem(value: 'report', child: Text('Report')),
