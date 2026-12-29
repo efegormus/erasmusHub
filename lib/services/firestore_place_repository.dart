@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/place.dart';
@@ -8,9 +10,18 @@ import 'repositories/place_repository.dart';
 /// user whose uid is in ownerId can edit or delete a place. The place keeps
 /// ratingCount and ratingTotal, and firestore.rules check that every review
 /// write changes them by exactly the review's rating.
+///
+/// Without a connection Firestore keeps a plain write on the device and sends
+/// it later, but its future only completes when the server answers. Saving a
+/// place therefore stops waiting after [_writeWait]. Deleting a place and
+/// changing a review must read from the server first, so they fail after
+/// [_serverWait] instead of loading forever.
 class FirestorePlaceRepository implements PlaceRepository {
   const FirestorePlaceRepository(this._db);
   final FirebaseFirestore _db;
+
+  static const _writeWait = Duration(seconds: 4);
+  static const _serverWait = Duration(seconds: 10);
 
   CollectionReference<Map<String, dynamic>> get _places =>
       _db.collection('places');
@@ -47,23 +58,30 @@ class FirestorePlaceRepository implements PlaceRepository {
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
-    await batch.commit();
+    await batch.commit().timeout(_writeWait, onTimeout: () {});
     return doc.id;
   }
 
   /// Saves the edited details. ownerId, createdAt and the rating fields stay
   /// as they were, and a cleared Maps link is removed from the document.
   @override
-  Future<void> updatePlace(Place place) => _places.doc(place.id).update({
-    ...place.toDetailsMap(),
-    if (place.mapsUrl == null) 'mapsUrl': FieldValue.delete(),
-  });
+  Future<void> updatePlace(Place place) => _places
+      .doc(place.id)
+      .update({
+        ...place.toDetailsMap(),
+        if (place.mapsUrl == null) 'mapsUrl': FieldValue.delete(),
+      })
+      .timeout(_writeWait, onTimeout: () {});
 
   /// Deletes the reviews and the place in one batch, so no review is left
-  /// without its place.
+  /// without its place. The reviews are read from the server because the
+  /// device may have saved only some of them.
   @override
-  Future<void> deletePlace(String id) async {
-    final reviews = await _reviews(id).get();
+  Future<void> deletePlace(String id) => _deletePlace(id).timeout(_serverWait);
+
+  Future<void> _deletePlace(String id) async {
+    final reviews = await _reviews(id)
+        .get(const GetOptions(source: Source.server));
     final batch = _db.batch();
     for (final doc in reviews.docs) {
       batch.delete(doc.reference);
@@ -101,7 +119,10 @@ class FirestorePlaceRepository implements PlaceRepository {
       );
 
   @override
-  Future<void> saveReview(
+  Future<void> saveReview(String placeId, PlaceReview review) =>
+      _saveReview(placeId, review).timeout(_serverWait);
+
+  Future<void> _saveReview(
     String placeId,
     PlaceReview review,
   ) => _db.runTransaction((tx) async {
@@ -138,7 +159,10 @@ class FirestorePlaceRepository implements PlaceRepository {
   });
 
   @override
-  Future<void> deleteReview(String placeId, String uid) => _db.runTransaction((
+  Future<void> deleteReview(String placeId, String uid) =>
+      _deleteReview(placeId, uid).timeout(_serverWait);
+
+  Future<void> _deleteReview(String placeId, String uid) => _db.runTransaction((
     tx,
   ) async {
     final placeRef = _places.doc(placeId);
