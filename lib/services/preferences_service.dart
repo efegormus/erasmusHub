@@ -12,6 +12,10 @@ class PreferencesService {
   static const homeCountryKey = 'home_country';
   static const placesCityKey = 'places_city';
   static const placesCategoryKey = 'places_category';
+  static const lastTabKey = 'last_tab';
+
+  /// Home, Places, Matches and Profile.
+  static const tabCount = 4;
 
   /// Null represents the All countries filter.
   Future<String?> readHomeCountry() async {
@@ -50,6 +54,17 @@ class PreferencesService {
       await _preferences.setString(placesCategoryKey, category);
     }
   }
+
+  /// Index of the tab that was open last. Anything that is not the index of
+  /// a real tab (missing, not a number, negative, too large) means Home.
+  Future<int> readLastTab() async {
+    final value = await _preferences.getString(lastTabKey);
+    final index = int.tryParse(value ?? '') ?? 0;
+    return index >= 0 && index < tabCount ? index : 0;
+  }
+
+  Future<void> writeLastTab(int index) =>
+      _preferences.setString(lastTabKey, '$index');
 
   Future<ThemeMode> readThemeMode() async {
     final value = await _preferences.getString(themeModeKey);
