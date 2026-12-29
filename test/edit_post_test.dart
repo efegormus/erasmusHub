@@ -9,13 +9,18 @@ import 'support/pump_app.dart';
 
 /// A complete post about TU Delft written by [authorId]. pumpApp signs in
 /// as 'test-user', so the default post belongs to the signed-in user.
-Post _post({String id = 'p1', String authorId = 'test-user'}) => Post(
+Post _post({
+  String id = 'p1',
+  String authorId = 'test-user',
+  bool showInMatches = false,
+}) => Post(
   id: id,
   universityId: 'tu-delft',
   universityName: 'TU Delft',
   title: 'Great courses',
   author: 'Tester',
   authorId: authorId,
+  showInMatches: showInMatches,
   term: 'Fall 2025',
   major: 'Computer Science',
   program: ExchangeProgram.erasmus,
@@ -73,6 +78,17 @@ void main() {
     expect(saved.universityId, 'tu-delft');
     expect(saved.createdAt, DateTime(2025, 9, 1));
     expect(find.text('Post updated.'), findsOneWidget);
+  });
+
+  testWidgets('Editing an older post keeps its Matches value', (tester) async {
+    final repo = FakePostRepository([_post(showInMatches: true)]);
+    await pumpApp(tester, path: '/posts/p1/edit', postRepository: repo);
+    expect(find.textContaining('Matches'), findsNothing);
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Post updated.'), findsOneWidget);
+    expect(repo.posts.single.showInMatches, isTrue);
   });
 
   testWidgets('Only the author sees the edit button on Post detail', (
