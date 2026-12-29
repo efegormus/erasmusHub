@@ -6,6 +6,7 @@ import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../models/place.dart';
 import '../../models/university.dart';
+import '../../providers/connectivity_provider.dart';
 import '../../providers/places_provider.dart';
 import '../../services/link_launcher.dart';
 import '../../shared/widgets/app_snack_bar.dart';
@@ -134,6 +135,7 @@ class PlacesScreen extends StatelessWidget {
       return const Scaffold(body: LoadingView(message: 'Loading places…'));
     }
     final visible = provider.visiblePlaces;
+    final isOnline = context.watch<ConnectivityProvider>().isOnline;
     final showList = !provider.isLoading && provider.error == null;
     return Scaffold(
       appBar: AppBar(title: const Text('Places')),
@@ -169,7 +171,12 @@ class PlacesScreen extends StatelessWidget {
                 hasScrollBody: false,
                 child: EmptyView(
                   icon: Icons.place,
-                  message: provider.category == null
+                  // Offline the list only has what this device saved before,
+                  // so do not claim that the city has no places.
+                  message: !isOnline && provider.places.isEmpty
+                      ? 'No places saved on this device for $city. '
+                            'Connect to the internet to load them.'
+                      : provider.category == null
                       ? 'No places rated in $city yet.'
                       : 'No ${provider.category!.label} places rated in '
                             '$city yet.',
