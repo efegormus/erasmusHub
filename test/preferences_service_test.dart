@@ -43,6 +43,24 @@ void main() {
     },
   );
 
+  test('The last tab survives service recreation', () async {
+    final storage = MemoryPreferences();
+    expect(await PreferencesService(storage).readLastTab(), 0);
+    for (var tab = 0; tab < PreferencesService.tabCount; tab++) {
+      await PreferencesService(storage).writeLastTab(tab);
+      expect(await PreferencesService(storage).readLastTab(), tab);
+    }
+  });
+
+  test('A saved tab that does not exist falls back to Home', () async {
+    final storage = MemoryPreferences();
+    final service = PreferencesService(storage);
+    for (final broken in ['-1', '4', '99', 'places', '1.5', '']) {
+      storage.values[PreferencesService.lastTabKey] = broken;
+      expect(await service.readLastTab(), 0, reason: '"$broken"');
+    }
+  });
+
   test(
     'Missing/unknown theme uses system; all modes survive service recreation',
     () async {

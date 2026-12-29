@@ -64,6 +64,7 @@ void main() {
       PreferencesService.homeCountryKey: 'Germany',
       PreferencesService.placesCategoryKey: 'cafe',
       PreferencesService.placesCityKey: 'Berlin',
+      PreferencesService.lastTabKey: '2',
       PreferencesService.themeModeKey: 'dark',
     });
     db.cached = 'private A';

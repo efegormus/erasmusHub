@@ -7,6 +7,19 @@ class FakePreferencesService implements PreferencesService {
   String? homeCountry;
   String? placesCity;
   String? placesCategory;
+  int lastTab = 0;
+
+  @override
+  Future<int> readLastTab() async {
+    if (error != null) throw error!;
+    return lastTab;
+  }
+
+  @override
+  Future<void> writeLastTab(int index) async {
+    if (error != null) throw error!;
+    lastTab = index;
+  }
 
   @override
   Future<String?> readPlacesCity() async {

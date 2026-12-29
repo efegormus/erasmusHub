@@ -24,6 +24,7 @@ class CacheService {
           PreferencesService.homeCountryKey,
           PreferencesService.placesCityKey,
           PreferencesService.placesCategoryKey,
+          PreferencesService.lastTabKey,
         },
       );
     }
