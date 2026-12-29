@@ -7,9 +7,18 @@ import '../models/user_profile.dart';
 import 'repositories/profile_repository.dart';
 
 /// Profile lives in users/{uid}; experiences in users/{uid}/experiences.
+///
+/// Without a connection Firestore keeps these writes on the device and sends
+/// them later, but their futures only complete when the server answers. So
+/// saving stops waiting after [_writeWait] instead of loading forever.
 class FirestoreProfileRepository implements ProfileRepository {
   const FirestoreProfileRepository(this._db);
   final FirebaseFirestore _db;
+
+  static const _writeWait = Duration(seconds: 4);
+
+  static Future<void> _saved(Future<void> write) =>
+      write.timeout(_writeWait, onTimeout: () {});
 
   DocumentReference<Map<String, dynamic>> _user(String uid) =>
       _db.collection('users').doc(uid);
@@ -66,18 +75,20 @@ class FirestoreProfileRepository implements ProfileRepository {
 
   @override
   Future<void> saveProfile(UserProfile profile) =>
-      _user(profile.id).set(profile.toMap(), SetOptions(merge: true));
+      _saved(_user(profile.id).set(profile.toMap(), SetOptions(merge: true)));
 
   @override
   Future<void> saveExperience(String uid, ExchangeExperience experience) =>
-      _user(uid)
-          .collection('experiences')
-          .doc(experience.id)
-          .set(experience.toMap());
+      _saved(
+        _user(uid)
+            .collection('experiences')
+            .doc(experience.id)
+            .set(experience.toMap()),
+      );
 
   @override
   Future<void> deleteExperience(String uid, String experienceId) =>
-      _user(uid).collection('experiences').doc(experienceId).delete();
+      _saved(_user(uid).collection('experiences').doc(experienceId).delete());
 
   @override
   Future<void> deleteProfile(String uid) async {
