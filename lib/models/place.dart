@@ -115,7 +115,7 @@ class Place {
     // Places saved before reviews have the creator's rating in 'rating' and
     // no review document for the creator. It counts as one more rating.
     final old = map['rating'];
-    final legacy = old is num ? old.round().clamp(0, 5) : 0;
+    final legacy = old is num && old.isFinite ? old.round().clamp(0, 5) : 0;
     if (legacy > 0) {
       count += 1;
       total += legacy;
@@ -202,7 +202,7 @@ class Place {
 }
 
 int _wholeNumber(Object? value) =>
-    value is int ? value : (value is num ? value.round() : 0);
+    value is num && value.isFinite ? value.round() : 0;
 
 DateTime? _timestampToDate(Object? value) {
   try {
