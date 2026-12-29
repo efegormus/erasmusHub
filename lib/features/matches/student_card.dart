@@ -33,6 +33,21 @@ class StudentCard extends StatelessWidget {
       color: Theme.of(context).colorScheme.onSurfaceVariant,
       fontWeight: FontWeight.w400,
     );
+    final name = Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        student.name,
+        style: AppTextStyles.body.copyWith(fontWeight: FontWeight.w600),
+      ),
+    );
+    final chip = Chip(
+      label: Text(label),
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+    // With large text the label would leave the name only a few letters
+    // wide, so it goes under the name.
+    final largeText = MediaQuery.textScalerOf(context).scale(10) > 14;
     return AppCard(
       onTap: onTap,
       child: Column(
@@ -51,29 +66,18 @@ class StudentCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text(
-                              student.name,
-                              style: AppTextStyles.body.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Chip(
-                          label: Text(label),
-                          visualDensity: VisualDensity.compact,
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                        ),
-                      ],
-                    ),
+                    if (largeText) ...[
+                      name,
+                      chip,
+                    ] else
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: name),
+                          const SizedBox(width: AppSpacing.xs),
+                          chip,
+                        ],
+                      ),
                     Text(
                       [
                         student.department,
