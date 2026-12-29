@@ -14,6 +14,7 @@ import '../../shared/widgets/error_view.dart';
 import '../../shared/widgets/loading_view.dart';
 import '../../shared/widgets/star_rating.dart';
 import 'place_card.dart';
+import 'place_error_message.dart';
 import 'place_links.dart';
 
 /// One place with its average rating and every review in full. Any signed-in
@@ -34,6 +35,9 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
   late final Stream<List<PlaceReview>> _reviews;
   late Place _place = widget.place;
   bool _saving = false;
+
+  /// A review that could not be saved; the sheet opens with it again.
+  _ReviewResult? _unsaved;
 
   /// The last reviews that arrived. They stay on screen when a later read
   /// fails, for example because the connection was lost.
@@ -64,6 +68,7 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
       builder: (_) => _ReviewSheet(
         placeName: _place.name,
         initial: mine,
+        unsaved: _unsaved,
         // An old rating saved before reviews has no review to delete yet.
         canDelete: mine != null && !_place.hasLegacyReview,
       ),
@@ -83,6 +88,7 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
         );
       }
       if (mounted) {
+        _unsaved = null;
         showAppSnackBar(
           context,
           message: result.delete
@@ -92,11 +98,16 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
               : 'Your review was updated',
         );
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
+        // Keep what was typed, so trying again does not start over.
+        if (!result.delete) _unsaved = result;
         showAppSnackBar(
           context,
-          message: 'Could not save your review. Please try again.',
+          message: placeErrorMessage(
+            error,
+            fallback: 'Could not save your review. Please try again.',
+          ),
           isError: true,
         );
       }
@@ -303,10 +314,12 @@ class _ReviewSheet extends StatefulWidget {
   const _ReviewSheet({
     required this.placeName,
     this.initial,
+    this.unsaved,
     this.canDelete = false,
   });
   final String placeName;
   final PlaceReview? initial;
+  final _ReviewResult? unsaved;
   final bool canDelete;
 
   @override
@@ -314,9 +327,9 @@ class _ReviewSheet extends StatefulWidget {
 }
 
 class _ReviewSheetState extends State<_ReviewSheet> {
-  late int _rating = widget.initial?.rating ?? 0;
+  late int _rating = widget.unsaved?.rating ?? widget.initial?.rating ?? 0;
   late final _comment = TextEditingController(
-    text: widget.initial?.comment ?? '',
+    text: widget.unsaved?.comment ?? widget.initial?.comment ?? '',
   );
   bool _showError = false;
 
