@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:erasmus_hub/features/auth/auth_error_messages.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,10 +18,19 @@ void main() {
       authErrorMessage(FirebaseAuthException(code: 'requires-recent-login')),
       contains('log in again'),
     );
-    expect(
-      authErrorMessage(FirebaseAuthException(code: 'network-request-failed')),
-      contains('internet'),
-    );
+  });
+
+  test('a missing connection always gets the same message', () {
+    for (final error in [
+      FirebaseAuthException(code: 'network-request-failed'),
+      FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'),
+      TimeoutException('slow'),
+    ]) {
+      expect(
+        authErrorMessage(error),
+        'No connection. Try again when you are online.',
+      );
+    }
   });
 
   test('unknown errors fall back to a generic message', () {

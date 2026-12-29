@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 
 /// Turns Firebase Auth and Firestore failures into messages a student can act on.
 String authErrorMessage(Object error) {
+  if (error is TimeoutException) return _noConnection;
   if (error is FirebaseException) {
     switch (error.code) {
       case 'email-already-in-use':
@@ -20,7 +23,7 @@ String authErrorMessage(Object error) {
         return 'Too many attempts. Please wait a moment and try again.';
       case 'network-request-failed':
       case 'unavailable':
-        return 'No internet connection. Check your network and try again.';
+        return _noConnection;
       case 'requires-recent-login':
         return 'For security, please log in again and try once more.';
       case 'permission-denied':
@@ -29,3 +32,5 @@ String authErrorMessage(Object error) {
   }
   return 'Something went wrong. Please try again.';
 }
+
+const _noConnection = 'No connection. Try again when you are online.';

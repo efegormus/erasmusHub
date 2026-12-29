@@ -307,7 +307,7 @@ void main() {
     await _fillProfileStep(tester);
     await _tap(tester, find.text('Create account'));
     expect(
-      find.text('No internet connection. Check your network and try again.'),
+      find.text('No connection. Try again when you are online.'),
       findsOneWidget,
     );
     expect(auth.calls, ['signUp']);
