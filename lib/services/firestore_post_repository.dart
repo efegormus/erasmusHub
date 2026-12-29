@@ -184,10 +184,13 @@ class FirestorePostRepository implements PostRepository {
   );
 
   /// Counts posts/{postId}/comments on the server without downloading the
-  /// comments themselves.
+  /// comments themselves. It needs a connection and fails without one.
   @override
   Future<int> countComments(String postId) async {
-    final snapshot = await _comments(postId).count().get();
+    final snapshot = await _comments(postId)
+        .count()
+        .get()
+        .timeout(const Duration(seconds: 10));
     return snapshot.count ?? 0;
   }
 

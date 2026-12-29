@@ -42,7 +42,7 @@ class UniversityDetailProvider extends ChangeNotifier {
   bool get postsLoading => _postsLoading;
   Object? get postsError => _postsError;
 
-  /// Comments of one post; null until counted or when counting failed.
+  /// Comments of one post; null until it was counted once.
   int? commentCount(String postId) => _commentCounts[postId];
 
   double? get overallAverage => overallAverageOf(_postList);
@@ -94,16 +94,17 @@ class UniversityDetailProvider extends ChangeNotifier {
   }
 
   /// Comments live in a subcollection, so the post list does not contain them.
-  /// The old numbers stay on screen until the new ones arrive.
+  /// The old numbers stay on screen until the new ones arrive, and also when
+  /// counting fails, e.g. without a connection.
   Future<void> _countComments(List<Post> posts) async {
-    final counts = <String, int>{};
+    final counts = {..._commentCounts};
     await Future.wait([
       for (final post in posts)
         () async {
           try {
             counts[post.id] = await _posts.countComments(post.id);
           } catch (_) {
-            // The card then leaves the number out; the post still opens.
+            // The card keeps its last number or leaves it out.
           }
         }(),
     ]);
