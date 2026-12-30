@@ -14,6 +14,7 @@ import '../../shared/widgets/app_snack_bar.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/loading_view.dart';
 import '../../shared/widgets/star_rating.dart';
+import 'place_error_message.dart';
 import 'place_links.dart';
 
 /// Add place (11): name, city, category, star rating and an optional
@@ -98,12 +99,15 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
         comment: _comment.text,
         mapsUrl: _maps.text,
       );
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(() => _saving = false);
         showAppSnackBar(
           context,
-          message: 'Could not save the place. Please try again.',
+          message: placeErrorMessage(
+            error,
+            fallback: 'Could not save the place. Please try again.',
+          ),
           isError: true,
         );
       }
@@ -150,12 +154,15 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
         category: _category!,
         mapsUrl: _maps.text,
       );
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(() => _saving = false);
         showAppSnackBar(
           context,
-          message: 'Could not save your changes. Please try again.',
+          message: placeErrorMessage(
+            error,
+            fallback: 'Could not save your changes. Please try again.',
+          ),
           isError: true,
         );
       }

@@ -16,6 +16,7 @@ import '../../shared/widgets/loading_view.dart';
 import 'add_place_screen.dart';
 import 'place_card.dart';
 import 'place_detail_screen.dart';
+import 'place_error_message.dart';
 import 'place_links.dart';
 
 /// Places (10): places rated by students in the selected city, filtered by
@@ -86,11 +87,14 @@ class PlacesScreen extends StatelessWidget {
       if (context.mounted) {
         showAppSnackBar(context, message: '${place.name} deleted');
       }
-    } catch (_) {
+    } catch (error) {
       if (context.mounted) {
         showAppSnackBar(
           context,
-          message: 'Could not delete ${place.name}. Please try again.',
+          message: placeErrorMessage(
+            error,
+            fallback: 'Could not delete ${place.name}. Please try again.',
+          ),
           isError: true,
         );
       }
@@ -208,7 +212,9 @@ class PlacesScreen extends StatelessWidget {
                           place: place,
                           onTap: () => _open(context, place),
                           // Only the student who added a place can delete it.
-                          onRemove: provider.canDelete(place)
+                          onRemove:
+                              provider.canDelete(place) &&
+                                  !provider.isDeleting(place)
                               ? () => _delete(context, place)
                               : null,
                           onEdit: provider.canEdit(place)

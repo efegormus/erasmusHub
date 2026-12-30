@@ -45,6 +45,7 @@ class PlacesProvider extends ChangeNotifier {
   List<Place> _places = const [];
   bool _isLoading = true;
   Object? _error;
+  final Set<String> _deleting = {};
   bool _disposed = false;
 
   /// True once the saved city and category have been read. Until then [city]
@@ -261,8 +262,16 @@ class PlacesProvider extends ChangeNotifier {
     if (!canDelete(place)) {
       return Future.error(StateError('You can only delete your own places.'));
     }
-    return _repository.deletePlace(place.id);
+    if (!_deleting.add(place.id)) return Future.value();
+    _notify();
+    return _repository.deletePlace(place.id).whenComplete(() {
+      _deleting.remove(place.id);
+      _notify();
+    });
   }
+
+  /// True while [place] is being deleted, so it cannot be deleted twice.
+  bool isDeleting(Place place) => _deleting.contains(place.id);
 
   Future<void> _restoreFilter() async {
     try {

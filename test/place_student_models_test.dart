@@ -152,6 +152,60 @@ void main() {
     });
   });
 
+  group('Documents with missing or broken fields', () {
+    // Each field on its own is missing, then has a value of the wrong type.
+    const broken = <Object?>[null, 'x', -3, 99, 2.5, double.nan, true, [], {}];
+
+    test('Place never throws and keeps a possible rating', () {
+      final full = <String, dynamic>{
+        'name': 'Dok Coffee',
+        'city': 'Delft',
+        'category': 'cafe',
+        'ratingCount': 2,
+        'ratingTotal': 9,
+        'addedBy': 'Elif',
+        'ownerId': 'u1',
+        'comment': 'Cosy',
+        'mapsUrl': 'https://maps.app.goo.gl/x',
+        'createdAt': DateTime(2026),
+        'rating': 4,
+      };
+      expect(Place.fromMap({}, 'p').id, 'p');
+      for (final key in full.keys) {
+        final places = [
+          Place.fromMap({...full}..remove(key), 'p'),
+          for (final value in broken) Place.fromMap({...full, key: value}, 'p'),
+        ];
+        for (final place in places) {
+          expect(place.rating, inInclusiveRange(0, 5), reason: key);
+          expect(place.toMap(), isNotEmpty);
+        }
+      }
+    });
+
+    test('PlaceReview never throws and keeps a rating from 1 to 5', () {
+      final full = <String, dynamic>{
+        'rating': 4,
+        'author': 'Elif',
+        'comment': 'Cosy',
+        'createdAt': DateTime(2026),
+        'updatedAt': DateTime(2026),
+      };
+      for (final key in full.keys) {
+        final reviews = [
+          PlaceReview.fromMap({...full}..remove(key), 'u'),
+          for (final value in broken)
+            PlaceReview.fromMap({...full, key: value}, 'u'),
+        ];
+        for (final review in reviews) {
+          expect(review.uid, 'u');
+          expect(review.rating, inInclusiveRange(1, 5), reason: key);
+          expect(review.authorName, isNotEmpty);
+        }
+      }
+    });
+  });
+
   group('Student', () {
     test('round-trips through toMap and fromMap', () {
       const student = Student(
