@@ -97,20 +97,18 @@ class ContactLink extends StatelessWidget {
         style: AppTextStyles.body,
       );
     }
-    return Row(
+    // A value that does not fit next to its label goes on its own line, so
+    // it is never cut off on a small screen or with large text.
+    return Wrap(
       children: [
         Text('$label: ', style: AppTextStyles.body),
-        Flexible(
-          child: InkWell(
-            onTap: () => _open(context, target),
-            child: Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.body.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-                decoration: TextDecoration.underline,
-              ),
+        InkWell(
+          onTap: () => _open(context, target),
+          child: Text(
+            value,
+            style: AppTextStyles.body.copyWith(
+              color: Theme.of(context).colorScheme.primary,
+              decoration: TextDecoration.underline,
             ),
           ),
         ),
@@ -139,32 +137,23 @@ class PhoneLine extends StatelessWidget {
     if (value.isEmpty) {
       return Text('Phone: Not added', style: AppTextStyles.body);
     }
-    return Row(
+    return Wrap(
       children: [
         Text('Phone: ', style: AppTextStyles.body),
-        Flexible(
-          child: InkWell(
-            onTap: () => _copy(context),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.body,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Icon(
-                  Icons.copy_outlined,
-                  size: 16,
-                  semanticLabel: 'Copy phone number',
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ],
-            ),
+        InkWell(
+          onTap: () => _copy(context),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: Text(value, style: AppTextStyles.body)),
+              const SizedBox(width: AppSpacing.xs),
+              Icon(
+                Icons.copy_outlined,
+                size: 16,
+                semanticLabel: 'Copy phone number',
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ],
           ),
         ),
       ],
