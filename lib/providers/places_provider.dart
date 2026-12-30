@@ -47,6 +47,10 @@ class PlacesProvider extends ChangeNotifier {
   Object? _error;
   bool _disposed = false;
 
+  /// True once the saved city and category have been read. Until then [city]
+  /// is null even when a city was saved.
+  bool get isFilterRestored => _filterRestored;
+
   String? get city => _city;
 
   /// Null means "All".
@@ -297,7 +301,9 @@ class PlacesProvider extends ChangeNotifier {
               _notify();
             },
             onError: (Object error, StackTrace stack) {
-              _error = error;
+              // Keep a list that is already on screen when a later read
+              // fails, for example because the connection was lost.
+              if (_places.isEmpty) _error = error;
               _isLoading = false;
               _notify();
             },

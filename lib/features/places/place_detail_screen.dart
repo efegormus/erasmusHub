@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/place.dart';
+import '../../providers/connectivity_provider.dart';
 import '../../providers/places_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../services/link_launcher.dart';
@@ -33,6 +34,10 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
   late final Stream<List<PlaceReview>> _reviews;
   late Place _place = widget.place;
   bool _saving = false;
+
+  /// The last reviews that arrived. They stay on screen when a later read
+  /// fails, for example because the connection was lost.
+  List<PlaceReview>? _loaded;
 
   @override
   void initState() {
@@ -108,6 +113,7 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
     }
     final place = _place;
     final uid = provider.currentUid;
+    final isOnline = context.watch<ConnectivityProvider>().isOnline;
     final mapsUri = googleMapsUri(place.mapsUrl);
     final muted = AppTextStyles.label.copyWith(
       color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -118,14 +124,15 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
         child: StreamBuilder<List<PlaceReview>>(
           stream: _reviews,
           builder: (context, snapshot) {
+            final loaded = _loaded = snapshot.data ?? _loaded;
             final legacy = place.legacyReview;
             final reviews = [
-              ...?snapshot.data,
+              ...?loaded,
               // A place saved before reviews keeps the creator's rating and
               // comment on the place itself; show them as their review.
               if (legacy != null &&
-                  snapshot.data != null &&
-                  !snapshot.data!.any((r) => r.uid == legacy.uid))
+                  loaded != null &&
+                  !loaded.any((r) => r.uid == legacy.uid))
                 legacy,
             ];
             PlaceReview? mine;
@@ -177,7 +184,7 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
                       ),
                     const SizedBox(height: AppSpacing.md),
                     FilledButton.icon(
-                      onPressed: _saving || snapshot.data == null
+                      onPressed: _saving || loaded == null
                           ? null
                           : () => _editReview(mine),
                       icon: Icon(
@@ -197,15 +204,22 @@ class _PlaceDetailScreenState extends State<PlaceDetailScreen> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    if (snapshot.hasError)
+                    if (loaded == null && snapshot.hasError)
                       const ErrorView(
                         title: 'Could not load reviews',
                         message: 'Check your connection and try again.',
                       )
-                    else if (snapshot.data == null)
+                    else if (loaded == null)
                       const LoadingView(message: 'Loading reviews…')
                     else if (reviews.isEmpty)
-                      Text('No reviews yet. Be the first!', style: muted)
+                      Text(
+                        // Offline only reviews opened before are available.
+                        !isOnline && place.hasRatings
+                            ? 'The reviews are not saved on this device. '
+                                  'Connect to the internet to load them.'
+                            : 'No reviews yet. Be the first!',
+                        style: muted,
+                      )
                     else
                       for (final review in reviews)
                         Padding(
