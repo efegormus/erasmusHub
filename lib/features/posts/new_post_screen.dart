@@ -175,8 +175,21 @@ class _NewPostScreenState extends State<NewPostScreen> {
     return characters.length > 60 ? '${characters.take(57)}...' : title;
   }
 
+  /// Checks the form and scrolls to the first field with an error, because
+  /// the button is at the bottom and the error can be off the screen.
+  bool _validateForm() {
+    final invalid = _formKey.currentState!.validateGranularly();
+    if (invalid.isEmpty) return true;
+    Scrollable.ensureVisible(
+      invalid.first.context,
+      alignment: 0.1,
+      duration: const Duration(milliseconds: 300),
+    );
+    return false;
+  }
+
   Future<void> _publish() async {
-    if (_isPublishing || !_formKey.currentState!.validate()) return;
+    if (_isPublishing || !_validateForm()) return;
     final uid = context.read<SessionProvider>().session?.uid;
     if (uid == null) {
       showAppSnackBar(
@@ -249,9 +262,7 @@ class _NewPostScreenState extends State<NewPostScreen> {
   /// were; the title only changes when the tip it comes from changes.
   Future<void> _save() async {
     final old = _editing;
-    if (old == null || _isPublishing || !_formKey.currentState!.validate()) {
-      return;
-    }
+    if (old == null || _isPublishing || !_validateForm()) return;
     final posts = context.read<PostProvider>();
     final tip = _tips.text.trim();
     final updated = Post(
