@@ -30,6 +30,9 @@ class PostDetailScreen extends StatefulWidget {
   State<PostDetailScreen> createState() => _PostDetailScreenState();
 }
 
+/// The longest comment a student can write, the same as in a report.
+const int _commentMaxLength = 500;
+
 class _PostDetailScreenState extends State<PostDetailScreen> {
   final _commentController = TextEditingController();
   late Stream<Post?> _post;
@@ -270,10 +273,12 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   child: TextField(
                     controller: _commentController,
                     textInputAction: TextInputAction.send,
+                    maxLength: _commentMaxLength,
                     onChanged: (_) => setState(() {}),
                     onSubmitted: (_) => _addComment(),
                     decoration: InputDecoration(
                       hintText: 'Write a comment…',
+                      counterText: '',
                       filled: true,
                       fillColor: Theme.of(context).colorScheme.surface,
                       suffixIcon: IconButton(

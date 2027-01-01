@@ -155,15 +155,24 @@ class _NewPostScreenState extends State<NewPostScreen> {
       .where((course) => course.isNotEmpty)
       .toList();
 
-  String? _validateCourses(String? value) =>
-      _parseCourses().isEmpty ? 'Add at least one course.' : null;
+  static const _coursesMaxLength = 300;
+  static const _tipsMaxLength = 1000;
+
+  static String? _tooLong(String? value, int max) =>
+      (value ?? '').trim().length > max ? 'Use at most $max characters.' : null;
+
+  String? _validateCourses(String? value) => _parseCourses().isEmpty
+      ? 'Add at least one course.'
+      : _tooLong(value, _coursesMaxLength);
 
   /// The form has no title field, so the title comes from the tip.
   String _titleFor(String universityName, String tip) {
     if (tip.isEmpty) return 'My experience at $universityName';
     final firstSentence = tip.split(RegExp(r'[.!?\n]')).first.trim();
     final title = firstSentence.isEmpty ? tip : firstSentence;
-    return title.length > 60 ? '${title.substring(0, 57)}...' : title;
+    // Cut by whole characters: half an emoji is not valid text.
+    final characters = title.characters;
+    return characters.length > 60 ? '${characters.take(57)}...' : title;
   }
 
   Future<void> _publish() async {
@@ -489,6 +498,7 @@ class _NewPostScreenState extends State<NewPostScreen> {
                   controller: _tips,
                   hintText: 'Share advice for future students…',
                   maxLines: 4,
+                  validator: (value) => _tooLong(value, _tipsMaxLength),
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 FilledButton(
