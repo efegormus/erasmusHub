@@ -681,6 +681,32 @@ void main() {
     expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
   });
 
+  testWidgets('Add university limits the name to 100 characters', (
+    tester,
+  ) async {
+    final repository = FakeUniversityRepository(_universities);
+    final router = await openScreens(tester, '/', repository: repository);
+    router.push('/add-university');
+    await tester.pumpAndSettle();
+
+    await fillAddForm(tester, 'U' * 101);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(find.text('Use at most 100 characters.'), findsOneWidget);
+    expect(repository.universities, hasLength(_universities.length));
+
+    // Spaces around the name are not saved, so they do not count.
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      '  ${'U' * 100}  ',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Use at most 100 characters.'), findsNothing);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(repository.universities.last.name, 'U' * 100);
+  });
+
   testWidgets('Add university says when there is no connection', (
     tester,
   ) async {
