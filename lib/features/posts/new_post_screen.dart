@@ -12,6 +12,7 @@ import '../../core/utils/post_permissions.dart';
 import '../../models/exchange_experience.dart';
 import '../../models/post.dart';
 import '../../models/university.dart';
+import '../../providers/connectivity_provider.dart';
 import '../../providers/university_provider.dart';
 import '../../shared/widgets/loading_view.dart';
 import '../../shared/widgets/error_view.dart';
@@ -201,6 +202,7 @@ class _NewPostScreenState extends State<NewPostScreen> {
     }
     final profile = context.read<ProfileProvider>().profile;
     final posts = context.read<PostProvider>();
+    final connectivity = context.read<ConnectivityProvider>();
     final university = _universities!.firstWhere((u) => u.id == _universityId);
     if (!canPostAbout(profile, university.name)) {
       showAppSnackBar(context, message: kPostNotAllowedMessage, isError: true);
@@ -241,14 +243,21 @@ class _NewPostScreenState extends State<NewPostScreen> {
     if (!mounted) return;
     // Stop the spinner so it does not keep running behind the dialog.
     setState(() => _isPublishing = false);
+    // Offline the post is only saved on the device and sent later.
+    final online = connectivity.isOnline;
     showAppSnackBar(
       context,
-      message: 'Post published on the ${university.name} page.',
+      message: online
+          ? 'Post published on the ${university.name} page.'
+          : 'Post saved on this device.',
     );
     await showConfirmationDialog(
       context,
-      title: 'Post published',
-      message: 'Your experience is now visible on the ${university.name} page.',
+      title: online ? 'Post published' : 'Post saved',
+      message: online
+          ? 'Your experience is now visible on the ${university.name} page.'
+          : 'Others can see it on the ${university.name} page after you are '
+                'back online.',
     );
     if (!mounted) return;
     if (context.canPop()) {
