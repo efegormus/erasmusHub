@@ -30,6 +30,9 @@ class AddUniversityScreen extends StatefulWidget {
 }
 
 class _AddUniversityScreenState extends State<AddUniversityScreen> {
+  /// The longest name the security rules accept.
+  static const _nameMaxLength = 100;
+
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _city = TextEditingController();
@@ -57,9 +60,12 @@ class _AddUniversityScreenState extends State<AddUniversityScreen> {
     final error =
         Validators.required(value) ?? Validators.minLength(2)(value?.trim());
     if (error != null) return error;
-    return University.normalizeName(value!) == _takenName
-        ? _takenMessage
-        : null;
+    // Counted like the saved name: trimmed, with single spaces.
+    final normalized = University.normalizeName(value!);
+    if (normalized.length > _nameMaxLength) {
+      return 'Use at most $_nameMaxLength characters.';
+    }
+    return normalized == _takenName ? _takenMessage : null;
   }
 
   String? _validateCountry(String? value) =>
