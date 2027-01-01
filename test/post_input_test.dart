@@ -71,4 +71,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.posts.single.comments.single.text, hasLength(500));
   });
+
+  testWidgets('Saving with an error scrolls up to the field', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = FakePostRepository([_mine()]);
+    await pumpApp(tester, path: '/posts/p1/edit', postRepository: repo);
+    await tester.enterText(_field('Courses taken'), 'a' * 301);
+    await tester.pumpAndSettle();
+    final save = find.widgetWithText(FilledButton, 'Save');
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    final error = find.text('Use at most 300 characters.').hitTestable();
+    expect(error, findsNothing);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(error, findsOneWidget);
+  });
 }
