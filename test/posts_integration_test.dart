@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_backend.dart';
+import 'support/fake_connectivity_service.dart';
 import 'support/fake_post_repository.dart';
 import 'support/pump_app.dart';
 
@@ -270,6 +271,24 @@ void main() {
       expect(saved.ratingFor(RatingCategory.housing), 4);
     },
   );
+
+  testWidgets('Publishing offline says the post will be sent later', (
+    tester,
+  ) async {
+    final posts = FakePostRepository();
+    await pumpApp(
+      tester,
+      path: '/posts/new?universityId=tu-delft',
+      postRepository: posts,
+      connectivityService: FakeConnectivityService(online: false),
+    );
+    await fillNewPost(tester);
+    await tapText(tester, 'Publish');
+    expect(find.text('Post saved'), findsOneWidget);
+    expect(find.textContaining('after you are back online'), findsOneWidget);
+    expect(find.textContaining('now visible'), findsNothing);
+    expect(posts.posts, hasLength(1));
+  });
 
   testWidgets('New post shows an error and stays open when saving fails', (
     tester,
