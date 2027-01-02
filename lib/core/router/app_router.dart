@@ -142,7 +142,9 @@ GoRouter createAppRouter({
     GoRoute(
       path: AppRoutes.addUniversity,
       name: 'addUniversity',
-      builder: (context, state) => const AddUniversityScreen(),
+      builder: (context, state) => AddUniversityScreen(
+        forSignUp: state.uri.queryParameters['signUp'] == '1',
+      ),
     ),
     // Forms and Post detail cover the shell, as in the PDF mockups.
     GoRoute(
