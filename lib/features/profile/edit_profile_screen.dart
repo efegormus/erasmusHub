@@ -256,7 +256,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       controller: _name,
                       textCapitalization: TextCapitalization.words,
                       decoration: const InputDecoration(labelText: 'Full name'),
-                      validator: Validators.required,
+                      validator: Validators.fullName,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     TextFormField(

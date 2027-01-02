@@ -247,7 +247,7 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
                       textInputAction: TextInputAction.next,
                       textCapitalization: TextCapitalization.words,
                       decoration: const InputDecoration(labelText: 'Full name'),
-                      validator: Validators.required,
+                      validator: Validators.fullName,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Autocomplete<String>(

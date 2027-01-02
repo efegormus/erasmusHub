@@ -239,6 +239,28 @@ void main() {
     expect(find.byType(SnackBar), findsOneWidget);
   });
 
+  testWidgets('Edit profile limits the full name to 100 characters', (
+    tester,
+  ) async {
+    final repository = FakeProfileRepository();
+    await openProfile(tester, repository: repository);
+    await openEdit(tester);
+    final name = find.byType(TextFormField).first;
+    await tester.enterText(name, 'A' * 101);
+    await tester.ensureVisible(find.text('Save changes'));
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use at most 100 characters.'), findsOneWidget);
+    expect(repository.saved, isEmpty);
+
+    await tester.enterText(name, 'A' * 100);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Save changes'));
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    expect(repository.saved.single.name, 'A' * 100);
+  });
+
   testWidgets('A missing profile shows the empty state and keeps Log out', (
     tester,
   ) async {
