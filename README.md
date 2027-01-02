@@ -19,27 +19,15 @@ Due to data privacy regulations, universities cannot freely share the contact in
 
 ## ✨ Core Features
 
-- **User Authentication:** Registration, login, and email verification.
+- **User Authentication:** Registration, login, email verification, and account deletion together with the student's own content.
 - **Student Profiles:** Home university, host university, department, exchange term, exchange status, and optional contact links.
-- **University & City Search:** Browse universities and cities by country, city, or university name. Users can add a university that is missing from the list.
+- **University & City Search:** Browse universities and cities by country, city, or university name. Users can add a university that is missing from the list, also during sign-up; others see it after it is approved.
 - **Experience Sharing:** Publish exchange experiences, course information, tips, and recommendations.
 - **Ratings & Reviews:** Rate cost of living, course difficulty, professors, housing, safety, and social life on a 1–5 star scale.
 - **Comments:** Discuss experiences and ask questions under student posts.
 - **Places & City Ratings:** Discover, add, and rate useful places in exchange destinations.
-- **Student Matching:** Find returned exchange students from the same host university and department.
-
-## 🚀 Optional Features
-
-The following features may be implemented if time permits:
-
-- Interactive map of rated places
-- Moderated WhatsApp group links
-- Photo uploads
-- Course equivalence tables
-- Bookmarks
-- Push notifications
-- In-app messaging
-- University email domain verification
+- **Student Matching:** Find students who are going to a university, have returned from it, or have it as their home university.
+- **Offline Use:** Lists that were loaded before stay visible without a connection.
 
 ## 🛠️ Technology Stack
 
@@ -48,8 +36,18 @@ The following features may be implemented if time permits:
 | Flutter | Cross-platform mobile application development |
 | Dart | Application programming language |
 | Firebase Authentication | User authentication and email verification |
-| Cloud Firestore | Cloud-based data storage |
+| Cloud Firestore | Cloud-based data storage and the offline cache |
+| Provider | State management and dependency injection |
+| go_router | Navigation and the login guard |
+| Shared Preferences | Settings saved on the device |
+| connectivity_plus | Detecting a lost connection |
 | Git & GitHub | Version control and team collaboration |
+
+## Download
+
+The Android APK is attached to the
+[v1.0 release](https://github.com/efegormus/erasmusHub/releases/tag/v1.0). It
+is a release build signed with the debug key.
 
 ## Run locally
 
@@ -70,7 +68,7 @@ Use Flutter **3.47.6 stable** with Dart **3.13.5** and the committed
    for example `flutter run -d emulator-5554`. Android and iOS are configured.
 4. Sign in with the project test account or register with a university email
    (`.edu` or `.edu.tr`; the e-mail address must be verified before Home opens).
-   The test account is given in the Step 3 PDF and is not stored in this
+   The test account is given in the Step 5 PDF and is not stored in this
    repository. The default build connects to the shared Firebase project. Writes
    persist there. Offline widget tests use injected repositories.
 
@@ -122,8 +120,11 @@ See [Firebase configuration](docs/firebase-setup.md) and
 ```sh
 flutter analyze
 flutter test
-flutter build apk --debug
+flutter build apk --release
 ```
+
+The tests use fake repositories and need no connection or Firebase account. The
+release APK is written to `build/app/outputs/flutter-apk/app-release.apk`.
 
 For access rules, install the Firebase CLI, Java 21+ and Python 3. The following
 command uses an isolated demo project and local Auth and Firestore emulators.
@@ -137,13 +138,33 @@ firebase emulators:exec --only auth,firestore --project demo-erasmushub-rules 'p
 Firebase Auth handles sign-in and registration. Firestore stores profiles
 and exchange experiences, universities, posts, comments, reports and places. The
 [router guard](docs/router-auth.md) checks session state. Firestore rules enforce
-ownership independently. Reports are write-only for clients. The theme, the
-last open tab and the Places city and category filter are stored locally with
-Shared Preferences. New
+ownership independently. Reports are write-only for clients. New
 universities are saved with `approved: false` and the creator's user ID; the
 team approves them in the Firebase console by setting `approved` to `true`. See
 the [test helper](docs/widget-test-helper.md) for offline
-screen tests.
+screen tests. To add demo places, run
+`flutter run -t tool/seed_places.dart` once while signed in.
+
+## Saved data and offline use
+
+- **Settings:** Shared Preferences keeps the theme, the last open tab and the
+  Places city and category. Missing or invalid values fall back to a default.
+- **Lists:** Firestore's offline persistence keeps universities, posts, places,
+  matches and profiles that were loaded before.
+- **Without a connection:** a banner on every tab says that the data may be out of
+  date. The lists refresh when the connection is back.
+- **Changes made offline:** posts, comments, new places and profile edits are saved
+  on the device and sent later. Actions that need the server, such as place
+  reviews, adding a university or deleting the account, show a message instead
+  of loading forever.
+- **Logout:** the cached data, the last tab and the Places filter are cleared, so
+  the next student on the device does not see them. The theme is kept. Changes
+  that were not sent yet block the logout until the connection is back, so they
+  are not lost.
+
+Deleting an account removes the profile, posts, comments, places and place
+reviews of the student. Universities they added stay in the list, because other
+students may already use them.
 
 ## 👥 Development Team
 
@@ -158,16 +179,30 @@ screen tests.
 | Efe Görmüş | 34417 | Firebase setup, Firestore rules, navigation, shared UI, tests |
 
 **Step 1 Coordinator:** Onur Utku Batmaz  
-**Step 3 Coordinator:** Onur Utku Batmaz
+**Step 3 Coordinator:** Onur Utku Batmaz  
+**Step 5 Coordinator:** Onur Utku Batmaz
 
-## Project status
+## Known issues
 
-Step 3 integrates Firebase services and provider-backed screens. The feature
-list above describes the project scope. Places are stored in Firestore; run
-`flutter run -t tool/seed_places.dart` once while signed in to add demo places.
-Signed-in users can read and list full profiles, including email and contact
-fields, even when the UI hides email. Signed-in users can also read exchange
-experiences. Only the owner may edit the profile or its experiences. See [Firestore permissions](docs/firestore-rules.md).
+- The home university cannot be changed after sign-up.
+- If an added university is not approved, its name still stays on the profile of
+  the student who added it.
+- An exchange in a future term can be saved as Returned; the form does not compare
+  the term with the status.
+- Signed-in students can read full profiles, including the email address, through
+  the Firestore rules, even though the app does not show the email. See
+  [Firestore permissions](docs/firestore-rules.md).
+- Matches and the post lists are loaded completely, without paging, and deleting
+  an account checks every post and place. This is fine for the current data but
+  would be slow with many students.
+
+## Future work
+
+- Paging for Matches and the post lists
+- Account deletion on the server with Cloud Functions
+- An admin screen for approving universities
+- Photo uploads, bookmarks, push notifications and in-app messaging
+- An interactive map of rated places
 
 ## 📚 Course Information
 
