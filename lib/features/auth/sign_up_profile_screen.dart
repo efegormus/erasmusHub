@@ -5,11 +5,14 @@ import 'package:provider/provider.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/post_permissions.dart';
 import '../../core/utils/validators.dart';
+import '../../models/university.dart';
 import '../../models/user_profile.dart';
 import '../../providers/university_provider.dart';
 import '../../services/repositories/auth_repository.dart';
 import '../../services/repositories/profile_repository.dart';
+import '../../services/repositories/university_repository.dart';
 import 'auth_error_messages.dart';
 import 'sign_up_credentials.dart';
 
@@ -42,6 +45,10 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
   ExchangeStatus _status = ExchangeStatus.planning;
   TextEditingController? _universityField;
   List<String> _universities = _fallbackUniversities;
+
+  /// A university the student added on this form. It is saved only after the
+  /// account exists, because the security rules require a signed-in user.
+  University? _newUniversity;
   bool _submitting = false;
   SignUpCredentials? _credentials;
   String? _createdUid;
@@ -77,6 +84,36 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
     super.dispose();
   }
 
+  /// The name as it is written in the list, or null when it is not there.
+  /// Upper and lower case, extra spaces and Turkish letters do not matter.
+  String? _knownUniversity(String? value) {
+    final name = normalizeUniversityName(value ?? '');
+    for (final university in [..._universities, ?_newUniversity?.name]) {
+      if (normalizeUniversityName(university) == name) return university;
+    }
+    return null;
+  }
+
+  String? _validateUniversity(String? value) {
+    final requiredError = Validators.required(value);
+    if (requiredError != null) return requiredError;
+    return _knownUniversity(value) == null
+        ? 'Pick a university from the list or add it below.'
+        : null;
+  }
+
+  Future<void> _addUniversity() async {
+    final added = await context.push<University>(
+      '${AppRoutes.addUniversity}?signUp=1',
+    );
+    if (!mounted || added == null) return;
+    setState(() => _newUniversity = null);
+    // Already in the list: use that one instead of sending it again.
+    final listed = _knownUniversity(added.name);
+    if (listed == null) setState(() => _newUniversity = added);
+    _universityField?.text = listed ?? added.name;
+  }
+
   Future<void> _createAccount() async {
     if (_submitting || !_formKey.currentState!.validate()) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -95,6 +132,8 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
     }
     final auth = context.read<AuthRepository>();
     final profiles = context.read<ProfileRepository>();
+    final universities = context.read<UniversityRepository>();
+    final homeUniversity = _knownUniversity(_universityField?.text) ?? '';
     setState(() => _submitting = true);
     try {
       // Only this form's own sign-up can be resumed after a failed save.
@@ -126,13 +165,34 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
           id: uid,
           name: _name.text.trim(),
           email: credentials.email,
-          homeUniversity: _universityField?.text.trim() ?? '',
+          homeUniversity: homeUniversity,
           major: _major.text.trim(),
           minor: _minor.text.trim(),
           status: _status,
         ),
       );
       if (!mounted || auth.currentSession?.uid != uid) return;
+      final added = _newUniversity;
+      if (added != null && added.name == homeUniversity) {
+        try {
+          await universities.createUniversity(added, createdBy: uid);
+        } on DuplicateUniversityException {
+          // Someone else already sent it; it only waits for approval.
+        } catch (_) {
+          // The account is ready, so this must not stop the sign-up.
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Your university could not be sent for approval. You can '
+                  'add it again from Home.',
+                ),
+              ),
+            );
+        }
+        if (!mounted || auth.currentSession?.uid != uid) return;
+      }
       var sent = true;
       try {
         await auth.sendEmailVerification();
@@ -209,23 +269,31 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
                             return TextFormField(
                               controller: controller,
                               focusNode: focusNode,
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
                                 labelText: 'Home university',
                                 hintText: 'Search your university',
-                                helperText:
-                                    'Not listed? Type its full name.',
-                                helperMaxLines: 2,
-                                suffixIcon: Icon(Icons.arrow_drop_down),
+                                helperText: _newUniversity == null
+                                    ? null
+                                    : '${_newUniversity!.name} is sent for '
+                                          'approval when you create your '
+                                          'account.',
+                                helperMaxLines: 4,
+                                errorMaxLines: 2,
+                                suffixIcon: const Icon(Icons.arrow_drop_down),
                               ),
-                              // The list only suggests names. Adding a university
-                              // needs an account, so a name that is not listed
-                              // is accepted as it is typed.
-                              validator: Validators.required,
+                              validator: _validateUniversity,
                               onFieldSubmitted: (_) => onFieldSubmitted(),
                             );
                           },
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: _submitting ? null : _addUniversity,
+                        child: const Text('+ University not listed? Add it'),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
                     TextFormField(
                       controller: _major,
                       textInputAction: TextInputAction.next,

@@ -82,6 +82,19 @@ Future<void> _pickUniversity(
   await tester.pumpAndSettle();
 }
 
+/// Opens Add university from step 2, fills it in and returns to the form.
+Future<void> _addUniversity(WidgetTester tester, String name) async {
+  await _tap(tester, find.text('+ University not listed? Add it'));
+  await tester.enterText(find.byType(TextFormField).first, name);
+  await _tap(tester, find.text('Select country'));
+  await tester.enterText(find.byType(TextField).last, 'aust');
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Austria').last);
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byType(TextFormField).last, 'Graz');
+  await _tap(tester, find.widgetWithText(FilledButton, 'Add university'));
+}
+
 /// Step 2: a complete, valid profile (the Create account tap is left to the test).
 Future<void> _fillProfileStep(WidgetTester tester) async {
   final fields = find.byType(TextFormField);
@@ -202,22 +215,103 @@ void main() {
     expect(profiles.saved, isEmpty);
   });
 
-  testWidgets('Step 2 accepts a home university that is not in the list', (
+  testWidgets('Step 2 rejects a typed university that is not in the list', (
     tester,
   ) async {
     final auth = FakeAuthRepository();
     final profiles = FakeProfileRepository();
-    final router = await _openSignUp(tester, auth: auth, profiles: profiles);
+    await _openSignUp(tester, auth: auth, profiles: profiles);
     await _completeAccountStep(tester);
     await _fillProfileStep(tester);
     await tester.enterText(
       find.byType(TextFormField).at(1),
-      ' Atlantis University ',
+      'Atlantis University',
     );
     await tester.pumpAndSettle();
     await _tap(tester, find.text('Create account'));
+    expect(
+      find.text('Pick a university from the list or add it below.'),
+      findsOneWidget,
+    );
+    expect(auth.calls, isEmpty);
+    expect(profiles.saved, isEmpty);
+  });
+
+  testWidgets('A university added at sign-up is sent for approval once the '
+      'account exists', (tester) async {
+    final auth = FakeAuthRepository();
+    final profiles = FakeProfileRepository();
+    final universities = _universities();
+    final before = universities.universities.length;
+    final router = await _openSignUp(
+      tester,
+      auth: auth,
+      profiles: profiles,
+      universities: universities,
+    );
+    await _completeAccountStep(tester);
+    await _fillProfileStep(tester);
+    await _addUniversity(tester, '  University   of Graz ');
+    expect(router.state.uri.path, AppRoutes.signUpProfile);
+    // Nothing is saved before there is an account.
+    expect(universities.universities, hasLength(before));
+    expect(auth.calls, isEmpty);
+
+    await _tap(tester, find.text('Create account'));
     expect(auth.calls, ['signUp', 'sendEmailVerification']);
-    expect(profiles.saved.single.homeUniversity, 'Atlantis University');
+    expect(profiles.saved.single.homeUniversity, 'University of Graz');
+    final added = universities.universities.last;
+    expect(added.name, 'University of Graz');
+    expect(added.city, 'Graz');
+    expect(added.country, 'Austria');
+    expect(added.approved, isFalse);
+    expect(added.createdBy, 'test-user');
+    expect(router.state.uri.path, AppRoutes.verifyEmail);
+  });
+
+  testWidgets('Adding a university that is already listed selects it', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository();
+    final profiles = FakeProfileRepository();
+    final universities = _universities();
+    final before = universities.universities.length;
+    await _openSignUp(
+      tester,
+      auth: auth,
+      profiles: profiles,
+      universities: universities,
+    );
+    await _completeAccountStep(tester);
+    await _fillProfileStep(tester);
+    await _addUniversity(tester, 'ku leuven');
+    await _tap(tester, find.text('Create account'));
+    expect(profiles.saved.single.homeUniversity, 'KU Leuven');
+    expect(universities.universities, hasLength(before));
+  });
+
+  testWidgets('A university that cannot be sent does not stop the sign-up', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository();
+    final profiles = FakeProfileRepository();
+    final universities = _universities()..createError = StateError('offline');
+    final router = await _openSignUp(
+      tester,
+      auth: auth,
+      profiles: profiles,
+      universities: universities,
+    );
+    await _completeAccountStep(tester);
+    await _fillProfileStep(tester);
+    await _addUniversity(tester, 'University of Graz');
+    await _tap(tester, find.text('Create account'));
+    expect(
+      find.textContaining('Your university could not be sent for approval.'),
+      findsOneWidget,
+    );
+    expect(auth.calls, ['signUp', 'sendEmailVerification']);
+    expect(profiles.saved.single.homeUniversity, 'University of Graz');
     expect(router.state.uri.path, AppRoutes.verifyEmail);
   });
 

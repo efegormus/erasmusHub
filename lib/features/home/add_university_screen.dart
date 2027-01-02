@@ -23,7 +23,12 @@ import '../posts/widgets/form_widgets.dart';
 /// UniversityProvider as not approved; an admin approves it in the Firebase
 /// console. A name that already exists is shown on the field.
 class AddUniversityScreen extends StatefulWidget {
-  const AddUniversityScreen({super.key});
+  const AddUniversityScreen({super.key, this.forSignUp = false});
+
+  /// During sign-up there is no account yet, so nothing can be saved. The
+  /// screen then returns the filled-in [University] and the sign-up form sends
+  /// it for approval right after the account has been created.
+  final bool forSignUp;
 
   @override
   State<AddUniversityScreen> createState() => _AddUniversityScreenState();
@@ -75,6 +80,22 @@ class _AddUniversityScreenState extends State<AddUniversityScreen> {
     if (_saving) return;
     if (!_formKey.currentState!.validate()) {
       setState(() => _autovalidate = AutovalidateMode.onUserInteraction);
+      return;
+    }
+    if (widget.forSignUp) {
+      if (context.canPop()) {
+        context.pop(
+          University(
+            id: '',
+            // Single spaces, as UniversityProvider saves it.
+            name: _name.text.trim().replaceAll(RegExp(r'\s+'), ' '),
+            city: _city.text.trim(),
+            country: _country!,
+          ),
+        );
+      } else {
+        context.go(AppRoutes.signUpAccount);
+      }
       return;
     }
     setState(() => _saving = true);
@@ -158,8 +179,11 @@ class _AddUniversityScreenState extends State<AddUniversityScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Cannot find your university? Add it here. Others can '
-                    'find it after it is approved.',
+                    widget.forSignUp
+                        ? 'Cannot find your university? Add it here. It is '
+                              'sent for approval when you create your account.'
+                        : 'Cannot find your university? Add it here. Others '
+                              'can find it after it is approved.',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
