@@ -215,6 +215,19 @@ void main() {
     expect(profiles.saved, isEmpty);
   });
 
+  testWidgets('Step 2 limits the full name to 100 characters', (tester) async {
+    final auth = FakeAuthRepository();
+    final profiles = FakeProfileRepository();
+    await _openSignUp(tester, auth: auth, profiles: profiles);
+    await _completeAccountStep(tester);
+    await _fillProfileStep(tester);
+    await tester.enterText(find.byType(TextFormField).first, 'A' * 101);
+    await _tap(tester, find.text('Create account'));
+    expect(find.text('Use at most 100 characters.'), findsOneWidget);
+    expect(auth.calls, isEmpty);
+    expect(profiles.saved, isEmpty);
+  });
+
   testWidgets('Step 2 rejects a typed university that is not in the list', (
     tester,
   ) async {

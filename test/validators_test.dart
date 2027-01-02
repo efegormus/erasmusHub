@@ -8,6 +8,12 @@ void main() {
     }
     expect(Validators.required(' Efe '), isNull);
   });
+  test('Full name allows at most 100 characters without outer spaces', () {
+    expect(Validators.fullName('  '), isNotNull);
+    expect(Validators.fullName('A' * 100), isNull);
+    expect(Validators.fullName('  ${'A' * 100}  '), isNull);
+    expect(Validators.fullName('A' * 101), 'Use at most 100 characters.');
+  });
   test('Minimum length handles boundaries without trimming passwords', () {
     final validate = Validators.minLength(8);
     expect(validate(null), isNotNull);

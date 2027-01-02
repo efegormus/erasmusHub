@@ -5,6 +5,18 @@ abstract final class Validators {
         : null;
   }
 
+  /// The longest name the security rules accept as the author of a review.
+  static const fullNameMaxLength = 100;
+
+  /// Required full name, counted like the saved name: trimmed.
+  static String? fullName(String? value) {
+    final requiredError = required(value);
+    if (requiredError != null) return requiredError;
+    return value!.trim().length > fullNameMaxLength
+        ? 'Use at most $fullNameMaxLength characters.'
+        : null;
+  }
+
   /// Department names (major, minor) are written with English letters only, so
   /// the same department is always spelled the same way in Matches.
   static final _englishText = RegExp(r"^[A-Za-z0-9 .,&'()/+-]+$");
