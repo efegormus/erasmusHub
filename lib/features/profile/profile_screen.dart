@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/post_permissions.dart';
+import '../../models/university.dart';
 import '../../models/user_profile.dart';
 import '../../providers/profile_provider.dart';
 import '../../services/repositories/auth_repository.dart';
@@ -87,6 +89,16 @@ class _ProfileContent extends StatelessWidget {
 
   final UserProfile profile;
 
+  /// True while a home university this student added waits for approval. The
+  /// list is live, so the note disappears as soon as it is approved.
+  bool _isHomeUniversityPending(BuildContext context) {
+    final name = normalizeUniversityName(profile.homeUniversity);
+    final universities = context.watch<List<University>?>() ?? const [];
+    return universities.any(
+      (u) => !u.approved && normalizeUniversityName(u.name) == name,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Align(
@@ -119,6 +131,13 @@ class _ProfileContent extends StatelessWidget {
                 label: 'Home university',
                 value: profile.homeUniversity,
               ),
+              if (_isHomeUniversityPending(context))
+                Text(
+                  'Waiting for approval',
+                  style: AppTextStyles.label.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
               const SizedBox(height: AppSpacing.md),
               ProfileInfoRow(
                 label: 'Major · Double major / minor',
