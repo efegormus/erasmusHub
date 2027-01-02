@@ -1,6 +1,8 @@
 import 'package:erasmus_hub/providers/connectivity_provider.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import 'support/fake_connectivity_service.dart';
 import 'support/pump_app.dart';
@@ -27,6 +29,44 @@ void main() {
       expect(states, [false, true]);
     },
   );
+
+  testWidgets('Only the banner consumes the status bar inset while offline', (
+    tester,
+  ) async {
+    tester.view.padding = const FakeViewPadding(top: 72);
+    addTearDown(tester.view.resetPadding);
+    final service = FakeConnectivityService();
+    addTearDown(service.dispose);
+    await pumpApp(tester, path: '/', connectivityService: service);
+    final shell = find.byType(StatefulNavigationShell);
+    double topInset() => MediaQuery.paddingOf(tester.element(shell)).top;
+    final original = topInset();
+    expect(original, greaterThan(0));
+
+    service.setOnline(false);
+    await tester.pumpAndSettle();
+    expect(topInset(), 0);
+    final banner = find.text('You are offline. Data may be out of date.');
+    final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      find
+          .ancestor(
+            of: banner,
+            matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+          )
+          .first,
+    );
+    final color = Theme.of(tester.element(banner)).colorScheme.errorContainer;
+    expect(
+      region.value.statusBarIconBrightness,
+      ThemeData.estimateBrightnessForColor(color) == Brightness.light
+          ? Brightness.dark
+          : Brightness.light,
+    );
+
+    service.setOnline(true);
+    await tester.pumpAndSettle();
+    expect(topInset(), original);
+  });
 
   testWidgets('Offline warning follows all tabs and disappears on reconnect', (
     tester,
