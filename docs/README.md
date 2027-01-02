@@ -41,4 +41,19 @@ matching the Step 2.1 PDF. This is an initial suffix heuristic, not a complete g
 university directory or email ownership check. Institutions using other domains
 will require an approved domain list in a later authentication implementation.
 
+## Check tags and releases
+
+Some GitHub connectors cannot read the tags endpoint. These read-only commands
+work without a GitHub login:
+
+```sh
+git ls-remote --tags https://github.com/efegormus/erasmusHub.git
+curl -fsS https://api.github.com/repos/efegormus/erasmusHub/releases
+```
+
+The first lists each tag with its commit, the second lists published releases.
+Draft releases are visible only to accounts with push access, and GitHub can
+create the tag of a draft only when it is published, so check the tag again
+after publishing.
+
 See the [project README](../README.md) for Firebase setup and the full directory guide.
