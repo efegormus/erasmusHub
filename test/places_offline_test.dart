@@ -134,6 +134,29 @@ void main() {
     expect(find.text('Atlantis'), findsNothing);
   });
 
+  testWidgets('The first visit picks a city when preferences are read late', (
+    tester,
+  ) async {
+    largePhone(tester);
+    final preferences = SlowPreferences();
+    await pumpApp(
+      tester,
+      path: '/places',
+      preferencesService: preferences,
+      settle: false,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Loading places…'), findsOneWidget);
+    preferences.gate.complete();
+    // No pumpAndSettle: the loading spinner would never settle.
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(provider(tester).city, isNotNull);
+    expect(find.text('Loading places…'), findsNothing);
+  });
+
   testWidgets('A saved city that is read slowly is not replaced', (
     tester,
   ) async {

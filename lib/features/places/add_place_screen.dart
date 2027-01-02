@@ -34,6 +34,9 @@ class AddPlaceScreen extends StatefulWidget {
 }
 
 class _AddPlaceScreenState extends State<AddPlaceScreen> {
+  /// The longest name the security rules accept.
+  static const _nameMaxLength = 100;
+
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _comment = TextEditingController();
@@ -65,8 +68,14 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
     super.dispose();
   }
 
-  static String? _validateName(String? value) =>
-      value == null || value.trim().isEmpty ? 'Place name is required.' : null;
+  static String? _validateName(String? value) {
+    // Counted like the saved name: trimmed.
+    final name = (value ?? '').trim();
+    if (name.isEmpty) return 'Place name is required.';
+    return name.length > _nameMaxLength
+        ? 'Use at most $_nameMaxLength characters.'
+        : null;
+  }
 
   void _close([Place? added]) {
     if (_editing) {
