@@ -280,6 +280,62 @@ void main() {
     expect(find.text('Fika Corner'), findsOneWidget);
   });
 
+  testWidgets('Add place limits the name to 100 characters', (tester) async {
+    largePhone(tester);
+    final repository = FakePlaceRepository.withSeed();
+    final before = repository.places.length;
+    await pumpApp(tester, path: '/places/new', placeRepository: repository);
+    final name = find.byType(TextFormField).first;
+    await tester.enterText(name, 'P' * 101);
+    await pickFromDropdown<String>(
+      tester,
+      find.byType(DropdownButtonFormField<String>),
+      'Uppsala',
+    );
+    await pickFromDropdown<PlaceCategory>(
+      tester,
+      find.byType(DropdownButtonFormField<PlaceCategory>),
+      'Café',
+    );
+    await tester.ensureVisible(find.byTooltip('Rate 3 of 5 stars'));
+    await tester.tap(find.byTooltip('Rate 3 of 5 stars'));
+    final save = find.widgetWithText(FilledButton, 'Save place');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('Use at most 100 characters.'), findsOneWidget);
+    expect(repository.places, hasLength(before));
+
+    // Spaces around the name are not saved, so they do not count.
+    await tester.enterText(name, '  ${'P' * 100}  ');
+    await tester.pumpAndSettle();
+    expect(find.text('Use at most 100 characters.'), findsNothing);
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(repository.places.first.name, 'P' * 100);
+  });
+
+  testWidgets('Edit place limits the name to 100 characters', (tester) async {
+    largePhone(tester);
+    final repository = FakePlaceRepository.withSeed();
+    await pumpApp(
+      tester,
+      path: '/places',
+      placeRepository: repository,
+      preferencesService: delft(),
+    );
+    await tester.tap(find.byTooltip('Edit Dok Coffee'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'P' * 101);
+    final save = find.widgetWithText(FilledButton, 'Save changes');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('Use at most 100 characters.'), findsOneWidget);
+    expect(repository.places.any((p) => p.name == 'Dok Coffee'), isTrue);
+  });
+
   testWidgets('The owner edits a place and adds a Google Maps link', (
     tester,
   ) async {

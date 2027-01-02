@@ -284,7 +284,9 @@ class PlacesProvider extends ChangeNotifier {
     }
     _filterRestored = true;
     if (_disposed) return;
-    if (_uid != null) {
+    // Without a saved city there is nothing to load yet, but the screen still
+    // has to know that the filter was read so it can pick the first city.
+    if (_uid != null && _city != null) {
       _subscribe();
     } else {
       _notify();
