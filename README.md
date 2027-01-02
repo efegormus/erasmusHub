@@ -178,8 +178,10 @@ students may already use them.
 | Rümeysa Şahin | 34069 | Places, place reviews |
 | Efe Görmüş | 34417 | Firebase setup, Firestore rules, navigation, shared UI, tests |
 
-**Step 1 Coordinator:** Onur Utku Batmaz  
-**Step 3 Coordinator:** Onur Utku Batmaz  
+**Step 1 Coordinator:** Onur Utku Batmaz
+**Step 2 Coordinator:** Onur Utku Batmaz
+**Step 3 Coordinator:** Onur Utku Batmaz
+**Step 4 Coordinator:** İbrahim Halil Aydın
 **Step 5 Coordinator:** Onur Utku Batmaz
 
 ## Known issues
