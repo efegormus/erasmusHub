@@ -137,9 +137,9 @@ firebase emulators:exec --only auth,firestore --project demo-erasmushub-rules 'p
 Firebase Auth handles sign-in and registration. Firestore stores profiles
 and exchange experiences, universities, posts, comments, reports and places. The
 [router guard](docs/router-auth.md) checks session state. Firestore rules enforce
-ownership independently. Reports are write-only for clients. Theme preferences
-and the Places city and category filter are stored locally with Shared
-Preferences (theme, Home country filter, Places city and category). New
+ownership independently. Reports are write-only for clients. The theme, the
+last open tab and the Places city and category filter are stored locally with
+Shared Preferences. New
 universities are saved with `approved: false` and the creator's user ID; the
 team approves them in the Firebase console by setting `approved` to `true`. See
 the [test helper](docs/widget-test-helper.md) for offline
