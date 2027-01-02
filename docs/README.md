@@ -14,6 +14,21 @@ flutter test
 
 Commit `pubspec.lock` for reproducible application dependencies.
 
+## Clone behind a proxy
+
+Some networks and automation environments inspect HTTPS with their own
+certificate authority. Git then stops with `self-signed certificate in
+certificate chain` or `server certificate verification failed`. The repository
+is public, so this is not an access problem. Get the CA certificate (PEM) from
+whoever runs the network or environment and pass it when cloning:
+
+```sh
+git clone --config http.sslCAInfo=/path/to/ca.pem https://github.com/efegormus/erasmusHub.git
+```
+
+Git saves the setting in the clone, so fetch and push use it too. Do not set
+`http.sslVerify=false` or `GIT_SSL_NO_VERIFY`; they turn off the certificate check.
+
 ## Structure
 
 - `lib/app.dart`: application configuration.
