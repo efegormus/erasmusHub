@@ -202,21 +202,23 @@ void main() {
     expect(profiles.saved, isEmpty);
   });
 
-  testWidgets('Step 2 rejects a home university that is not in the list', (
+  testWidgets('Step 2 accepts a home university that is not in the list', (
     tester,
   ) async {
     final auth = FakeAuthRepository();
-    await _openSignUp(tester, auth: auth, profiles: FakeProfileRepository());
+    final profiles = FakeProfileRepository();
+    final router = await _openSignUp(tester, auth: auth, profiles: profiles);
     await _completeAccountStep(tester);
     await _fillProfileStep(tester);
     await tester.enterText(
       find.byType(TextFormField).at(1),
-      'Atlantis University',
+      ' Atlantis University ',
     );
     await tester.pumpAndSettle();
     await _tap(tester, find.text('Create account'));
-    expect(find.text('Pick a university from the list.'), findsOneWidget);
-    expect(auth.calls, isEmpty);
+    expect(auth.calls, ['signUp', 'sendEmailVerification']);
+    expect(profiles.saved.single.homeUniversity, 'Atlantis University');
+    expect(router.state.uri.path, AppRoutes.verifyEmail);
   });
 
   testWidgets('The home university list comes from Firestore, approved ones '

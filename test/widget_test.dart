@@ -66,12 +66,9 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, AppRoutes.signUpProfile);
-    await tester.tap(find.text('+ University not listed? Add it'));
-    await tester.pumpAndSettle();
-    expect(find.text('Add university'), findsWidgets);
-    router.pop();
-    await tester.pumpAndSettle();
     expect(find.text('Your profile'), findsOneWidget);
+    // Adding a university needs an account, so sign-up does not link to it.
+    expect(find.text('+ University not listed? Add it'), findsNothing);
   });
 
   testWidgets(

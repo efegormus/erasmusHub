@@ -77,14 +77,6 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
     super.dispose();
   }
 
-  String? _validateUniversity(String? value) {
-    final requiredError = Validators.required(value);
-    if (requiredError != null) return requiredError;
-    return _universities.contains(value)
-        ? null
-        : 'Pick a university from the list.';
-  }
-
   Future<void> _createAccount() async {
     if (_submitting || !_formKey.currentState!.validate()) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -220,21 +212,20 @@ class _SignUpProfileScreenState extends State<SignUpProfileScreen> {
                               decoration: const InputDecoration(
                                 labelText: 'Home university',
                                 hintText: 'Search your university',
+                                helperText:
+                                    'Not listed? Type its full name.',
+                                helperMaxLines: 2,
                                 suffixIcon: Icon(Icons.arrow_drop_down),
                               ),
-                              validator: _validateUniversity,
+                              // The list only suggests names. Adding a university
+                              // needs an account, so a name that is not listed
+                              // is accepted as it is typed.
+                              validator: Validators.required,
                               onFieldSubmitted: (_) => onFieldSubmitted(),
                             );
                           },
                     ),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        onPressed: () => context.push('/add-university'),
-                        child: const Text('+ University not listed? Add it'),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
+                    const SizedBox(height: AppSpacing.md),
                     TextFormField(
                       controller: _major,
                       textInputAction: TextInputAction.next,
